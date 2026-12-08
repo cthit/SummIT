@@ -74,6 +74,11 @@ def can_access_admin_pages():
     return has_capability("admin:pages")
 
 
+@auth.app_context_processor
+def inject_admin_page_access():
+    return {"can_access_admin_pages": can_access_admin_pages()}
+
+
 def can_view_early_documents():
     return has_capability("documents:early_access")
 

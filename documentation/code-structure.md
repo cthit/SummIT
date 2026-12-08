@@ -55,7 +55,7 @@ The application has seven blueprints:
 | Blueprint | Responsibility | Main surfaces |
 | --- | --- | --- |
 | `auth` | Login, logout, and user/session setup | OAuth callbacks and access decorators |
-| `main` | Home, language, and profile pages | `/`, `/lang/...`, `/profile` |
+| `main` | Home, admin-page hub, language, and profile pages | `/`, `/admin/pages`, `/lang/...`, `/profile` |
 | `public` | Public meeting overview and released documents | `/meetings/...` |
 | `documents` | Signed-in document listing, upload, download, and deletion | `/documents/...` |
 | `meeting_admin` | Meeting administration and exports | `/admin`, `/admin/...` |
@@ -85,10 +85,12 @@ access begins one day after the upload deadline; `motespresidit`, `styrit`, and
 overview.
 
 The home page is a task hub. Anonymous users can open public meeting documents;
-signed-in users get direct tasks for section and eligible liberation uploads.
-`/documents/upload` is a task chooser, and separate upload routes show only
-the fields for meeting, division, or liberation documents. Division uploads
-show requirement and submission progress for the selected group and meeting.
+signed-in users get one link to `/documents/upload`, a task chooser for meeting,
+section, and eligible liberation uploads. Separate upload routes show only the
+fields for the selected task. Division uploads show requirement and submission
+progress for the selected group and meeting. Admin-page users can open
+`/admin/pages` from the header or home page to choose meeting or liberation
+administration.
 Division owners must be both configured for that meeting and identified by
 Gamma as committees; societies are excluded.
 Server-side checks in `documents.py` remain authoritative for owner

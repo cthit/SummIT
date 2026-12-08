@@ -9,26 +9,15 @@
     <p>{{ t('index.view_meetings_description') }}</p>
   </li>
   {% if user %}
-    {% if user.groups %}
     <li>
-      <a href="{{ url_for('documents.document_upload', upload_mode='division') }}">
-        {{ t('index.upload_division') }}
+      <a href="{{ url_for('documents.upload_choices') }}">
+        {{ t('index.upload_documents') }}
       </a>
-      <p>{{ t('index.upload_division_description') }}</p>
+      <p>{{ t('index.upload_documents_description') }}</p>
     </li>
-    {% endif %}
-    {% if user.alumni %}
-    <li>
-      <a href="{{ url_for('documents.document_upload', upload_mode='liberation') }}">
-        {{ t('index.upload_liberation') }}
-      </a>
-      <p>{{ t('index.upload_liberation_description') }}</p>
-    </li>
-    {% endif %}
     <li><a href="{{ url_for('documents.doc') }}">{{ t('index.my_uploads') }}</a></li>
     {% if can_access_admin_pages %}
-    <li><a href="{{ url_for('meeting_admin.admin') }}">{{ t('index.admin') }}</a></li>
-    <li><a href="{{ url_for('liberation_admin.liberation_admin') }}">{{ t('index.liberation_admin') }}</a></li>
+    <li><a href="{{ url_for('main.admin_pages') }}">{{ t('index.admin_pages') }}</a></li>
     {% endif %}
   {% else %}
     <li>

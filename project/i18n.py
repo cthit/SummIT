@@ -15,6 +15,7 @@ TRANSLATIONS = {
     "nav.home": {"en": "Home", "sv": "Hem"},
     "nav.primary": {"en": "Main navigation", "sv": "Huvudmeny"},
     "nav.documents": {"en": "My uploads", "sv": "Mina uppladdningar"},
+    "nav.admin_pages": {"en": "Admin pages", "sv": "Administrationssidor"},
     "nav.meeting_admin": {"en": "Meeting Admin", "sv": "Mötesadmin"},
     "nav.liberation_admin": {"en": "Liberation Admin", "sv": "Ansvarsfrihetsadmin"},
     "nav.meetings": {"en": "Meeting Documents", "sv": "Möteshandlingar"},
@@ -34,6 +35,14 @@ TRANSLATIONS = {
     "index.view_meetings_description": {
         "en": "Read documents for the latest meeting or browse previous meetings.",
         "sv": "Läs handlingar för det senaste mötet eller bläddra bland tidigare möten.",
+    },
+    "index.upload_documents": {
+        "en": "Submit documents",
+        "sv": "Lämna in dokument",
+    },
+    "index.upload_documents_description": {
+        "en": "Choose the type of document you need to submit.",
+        "sv": "Välj vilken typ av dokument du vill lämna in.",
     },
     "index.upload_division": {
         "en": "Submit section documents",
@@ -55,6 +64,7 @@ TRANSLATIONS = {
         "en": "View my uploads",
         "sv": "Visa mina uppladdningar",
     },
+    "index.admin_pages": {"en": "Admin pages", "sv": "Administrationssidor"},
     "index.admin": {"en": "Meeting administration", "sv": "Mötesadministration"},
     "index.liberation_admin": {
         "en": "Liberation administration",
@@ -397,6 +407,14 @@ TRANSLATIONS = {
     "flash.invalid_subtype": {
         "en": "Please select a valid document subtype.",
         "sv": "Välj en giltig dokumentundertyp.",
+    },
+    "flash.proposition_upload_not_allowed": {
+        "en": "Only motespresidit or styrit may upload propositions.",
+        "sv": "Endast mötespresidiet eller styrit får ladda upp propositioner.",
+    },
+    "flash.proposition_owner_styrit_only": {
+        "en": "Propositions must be uploaded as styrit.",
+        "sv": "Propositioner måste laddas upp som styrit.",
     },
     "flash.deadline_passed": {
         "en": "The upload deadline for this meeting has passed.",

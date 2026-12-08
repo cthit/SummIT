@@ -26,6 +26,11 @@
         <a href="{{ url_for('main.profile') }}">
           {{ t('nav.profile') }}
         </a>
+        {% if can_access_admin_pages %}
+        <a href="{{ url_for('main.admin_pages') }}">
+          {{ t('nav.admin_pages') }}
+        </a>
+        {% endif %}
         <a href="{{ url_for('auth.logout') }}">
           {{ t('nav.logout') }}
         </a>

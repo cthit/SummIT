@@ -86,7 +86,10 @@ def _mock_upload_form_dependencies(monkeypatch):
     monkeypatch.setattr(
         documents_module,
         "get_groups",
-        lambda: [("committee-1", "committee", "Committee")],
+        lambda: [
+            ("committee-1", "committee", "Committee"),
+            ("styrit-group", "styrit", "styrIT"),
+        ],
     )
     monkeypatch.setattr(
         documents_module, "fetch_documents_for_meeting", lambda *args: {}
@@ -463,12 +466,57 @@ def test_upload_choices_separate_document_tasks(client):
     assert b"/documents/upload/meeting" in response.data
 
 
+def test_non_styrit_meeting_upload_form_hides_proposition(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/meeting")
+
+    assert response.status_code == 200
+    assert b'<option value="proposition">' not in response.data
+
+
+def test_styrit_meeting_upload_form_shows_proposition_with_styrit_owner(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "styrit")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/meeting")
+
+    assert response.status_code == 200
+    assert b'<option value="proposition">' in response.data
+    assert b'data-proposition-owner-id="admin-group"' in response.data
+    assert b'<option value="admin-group" data-group-name="styrit">' in response.data
+
+
+def test_motespres_meeting_upload_form_offers_styrit_as_proposition_owner(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/meeting")
+
+    assert response.status_code == 200
+    assert b'<option value="proposition">' in response.data
+    assert b'data-proposition-owner-id="styrit-group"' in response.data
+    assert b'<option value="styrit-group" data-group-name="styrit">' in response.data
+
+
 def test_homepage_is_a_task_hub_for_signed_in_users(client):
     response = client.get("/")
 
     assert response.status_code == 200
     assert b"View meeting documents" in response.data
-    assert b"Submit section documents" in response.data
+    assert b"Submit documents" in response.data
+    assert response.data.count(b'href="/documents/upload"') == 1
+    assert b'href="/documents/upload/division"' not in response.data
+    assert b'href="/documents/upload/liberation"' not in response.data
     assert b"View my uploads" in response.data
     assert b"Submit a motion" not in response.data
 
@@ -478,12 +526,36 @@ def test_homepage_shows_administration_only_for_admin_page_groups(client):
         _set_admin_user(client, group)
         response = client.get("/")
         assert response.status_code == 200
-        assert b"Meeting administration" in response.data
+        assert b'href="/admin/pages"' in response.data
 
     _set_admin_user(client, "revisit")
     response = client.get("/")
     assert response.status_code == 200
-    assert b"Meeting administration" not in response.data
+    assert b'href="/admin/pages"' not in response.data
+
+
+def test_admin_header_shortcuts_are_visible_only_to_admin_page_groups(client):
+    for group in ("motespresidit", "styrit"):
+        _set_admin_user(client, group)
+        response = client.get("/profile")
+        assert response.status_code == 200
+        assert b'href="/admin/pages"' in response.data
+        assert b"Admin pages" in response.data
+
+    _set_admin_user(client, "revisit")
+    response = client.get("/profile")
+    assert response.status_code == 200
+    assert b'href="/admin/pages"' not in response.data
+
+
+def test_admin_pages_route_lists_available_admin_pages(client):
+    _set_admin_user(client, "motespresidit")
+
+    response = client.get("/admin/pages")
+
+    assert response.status_code == 200
+    assert b"Meeting administration" in response.data
+    assert b"Liberation administration" in response.data
 
 
 def test_anonymous_homepage_links_to_public_documents_and_login(client):
@@ -495,7 +567,7 @@ def test_anonymous_homepage_links_to_public_documents_and_login(client):
     assert response.status_code == 200
     assert b"View meeting documents" in response.data
     assert b"Login" in response.data
-    assert b"Submit section documents" not in response.data
+    assert b"Submit documents" not in response.data
 
 
 def test_login_returns_authenticated_users_to_the_task_hub(client):
@@ -696,7 +768,7 @@ def test_admin_page_groups_can_open_meeting_admin(
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/admin", "/admin/liberation"])
+@pytest.mark.parametrize("path", ["/admin", "/admin/liberation", "/admin/pages"])
 def test_revisit_cannot_open_admin_pages(client, path):
     _set_admin_user(client, "revisit")
 
@@ -920,6 +992,148 @@ def test_authenticated_user_can_upload_motion_personally_or_for_a_group(
     assert uploads[0][0][4] == DocumentType.MEETING
     assert uploads[0][0][5] == "motion"
     assert uploads[0][0][6] is is_group
+
+
+def test_unauthorized_user_cannot_upload_a_proposition(client, meeting, monkeypatch):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: pytest.fail("User may not upload propositions"),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(meeting_document_subtype="proposition"),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert b"Only motespresidit or styrit may upload propositions." in response.data
+
+
+def test_motespres_can_upload_a_proposition_owned_by_styrit(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id="styrit-group", meeting_document_subtype="proposition"
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][2]._id == "styrit-group"
+    assert uploads[0][0][5] == "proposition"
+    assert uploads[0][0][6] is True
+
+
+def test_styrit_proposition_is_always_owned_by_styrit(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "styrit")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id="admin-group", meeting_document_subtype="proposition"
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][2]._id == "admin-group"
+    assert uploads[0][0][5] == "proposition"
+    assert uploads[0][0][6] is True
+
+
+def test_styrit_cannot_upload_a_proposition_for_another_owner(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "styrit")
+    with client.session_transaction() as session:
+        session["user"]["groups"].append(
+            {"id": "another-group", "name": "other", "prettyName": "Other"}
+        )
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: pytest.fail("Propositions must belong to styrit"),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id="another-group", meeting_document_subtype="proposition"
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert b"Propositions must be uploaded as styrit." in response.data
+
+
+@pytest.mark.parametrize(
+    ("group", "owner_id", "expected_status"),
+    [
+        ("committee", "committee-1", 403),
+        ("motespresidit", "styrit-group", 200),
+        ("styrit", "another-group", 400),
+        ("styrit", "admin-group", 200),
+    ],
+)
+def test_proposition_conflict_check_enforces_styrit_owner(
+    client, monkeypatch, group, owner_id, expected_status
+):
+    if group in {"styrit", "motespresidit"}:
+        _set_admin_user(client, group)
+        if group == "styrit" and owner_id != "admin-group":
+            with client.session_transaction() as session:
+                session["user"]["groups"].append(
+                    {"id": owner_id, "name": "other", "prettyName": "Other"}
+                )
+    monkeypatch.setattr(
+        documents_module,
+        "get_groups",
+        lambda: [("styrit-group", "styrit", "styrIT")],
+    )
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: None
+    )
+
+    response = client.post(
+        "/documents/upload/check",
+        data={
+            "document_type": "meeting",
+            "meeting_document_subtype": "proposition",
+            "owner_id": owner_id,
+            "meeting_id": "7",
+        },
+    )
+
+    assert response.status_code == expected_status
 
 
 def test_duplicate_upload_is_reported_without_succeeding(

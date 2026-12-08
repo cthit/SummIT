@@ -297,16 +297,17 @@ using the same policy to shape the form:
 | Document type | Uploader and owner rule |
 | --- | --- |
 | Motion, interpellation, other | Any authenticated user; self or a group they belong to. |
-| Proposition | `styrit`; owned by `styrit`. |
+| Proposition | `styrit` or `motespresidit`; owned by `styrit`. |
 | Agenda and minutes | `motespresidit`; owned by `motespresidit`. |
 | Nominations | `motespresidit` or `valleb`; owned by the matching role group. |
 | Division documents | Required groups that Gamma identifies as committees; members upload for their own groups, while `motespresidit` may choose any eligible committee. |
 | Liberation documents | A matching alumni group and configured requirement; `motespresidit` may choose any configured requirement group. |
 
-Implemented slices add the capability foundation, motion rule, and
-committee-only division owner restrictions. Remaining upload types retain
-their previous behavior until their individual slices; minutes currently still
-use the previous three-group rule.
+Implemented slices add the capability foundation, motion and proposition
+rules, and committee-only division owner restrictions. Proposition uploads are
+restricted to styrit and motespresidit, and always owned by styrit. Remaining
+upload types retain their previous behavior until their individual slices;
+minutes currently still use the previous three-group rule.
 
 ### Phase 8: Final maintainability pass
 

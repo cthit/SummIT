@@ -76,21 +76,37 @@ if (form) {
     const meetingSelect = form.querySelector(
       'select[name="meeting_document_subtype"]',
     );
+    const propositionOwnerId = form.dataset.propositionOwnerId;
 
-    function filterMeetingSubtypes() {
+    function updateMeetingOptions() {
       const allowedForSelf = ["motion", "other"];
+      const isProposition = meetingSelect.value === "proposition";
+      if (isProposition && propositionOwnerId) {
+        ownerSelect.value = propositionOwnerId;
+      }
       meetingSelect
         .querySelectorAll('option:not([value=""])')
         .forEach((option) => {
-          option.hidden =
+          option.hidden = (
             ownerSelect.value === "self" &&
-            !allowedForSelf.includes(option.value);
+            !allowedForSelf.includes(option.value)
+          ) || (option.value === "proposition" && !propositionOwnerId);
           if (option.hidden && option.selected) meetingSelect.value = "";
+        });
+
+      ownerSelect
+        .querySelectorAll('option:not([value=""])')
+        .forEach((option) => {
+          option.disabled =
+            isProposition && option.value !== propositionOwnerId;
+          option.hidden =
+            isProposition && option.value !== propositionOwnerId;
         });
     }
 
-    ownerSelect.addEventListener("change", filterMeetingSubtypes);
-    filterMeetingSubtypes();
+    ownerSelect.addEventListener("change", updateMeetingOptions);
+    meetingSelect.addEventListener("change", updateMeetingOptions);
+    updateMeetingOptions();
   }
 
   const fileInput = document.getElementById("file");

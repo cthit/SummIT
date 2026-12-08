@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('index.admin_pages') }}</h1>
+<ul>
+  <li><a href="{{ url_for('meeting_admin.admin') }}">{{ t('index.admin') }}</a></li>
+  <li><a href="{{ url_for('liberation_admin.liberation_admin') }}">{{ t('index.liberation_admin') }}</a></li>
+</ul>
+{% endblock %}

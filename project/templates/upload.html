@@ -21,6 +21,7 @@
       method="post"
       enctype="multipart/form-data"
       data-upload-mode="{{ upload_mode.value }}"
+      data-proposition-owner-id="{{ proposition_owner_id }}"
       data-requires="{{ requires|tojson|forceescape }}"
       data-max-file-size="{{ config['MAX_CONTENT_LENGTH'] }}"
       data-file-too-large-message="{{ t('error.file_too_large', max_mb=(config['MAX_CONTENT_LENGTH'] // 1000000)) }}"
@@ -48,7 +49,7 @@
       <option value="self">{{ t('upload.myself') }}</option>
       {% endif %}
       {% for group in owner_groups %}
-      <option value="{{ group.id }}">{{ group.prettyName }}</option>
+      <option value="{{ group.id }}" data-group-name="{{ group.name|default('') }}">{{ group.prettyName }}</option>
       {% endfor %}
     </select>
   </div>
@@ -61,7 +62,9 @@
       <option value="">{{ t('upload.select_type') }}</option>
       {% for doc_type in meeting_doc_types %}
         {% if doc_type.value != 'minutes' or can_upload_minutes %}
+        {% if doc_type.value != 'proposition' or can_upload_proposition %}
         <option value="{{ doc_type.value }}">{{ doc_type.name.replace('_', ' ').title() }}</option>
+        {% endif %}
         {% endif %}
       {% endfor %}
     </select>

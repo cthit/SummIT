@@ -66,6 +66,23 @@ def _group_ids(user):
     return [group.get("id") for group in user.get("groups", [])]
 
 
+def _group_for_name(user, group_name):
+    group = next(
+        (group for group in user.get("groups", []) if group.get("name") == group_name),
+        None,
+    )
+    if group:
+        return group
+    return next(
+        (
+            {"id": group_id, "name": name, "prettyName": pretty_name}
+            for group_id, name, pretty_name in get_groups()
+            if name == group_name
+        ),
+        None,
+    )
+
+
 def _document_access(user):
     alumni_groups = user.get("alumni", [])
     return (
@@ -205,6 +222,20 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
             for requirement in get_liberation_requires()
             if requirement["group_name"] in alumni_by_name
         ]
+    can_upload_proposition = (
+        upload_mode == DocumentType.MEETING
+        and has_capability("upload:meeting:proposition")
+    )
+    proposition_group = (
+        _group_for_name(g.user, "styrit") if can_upload_proposition else None
+    )
+    can_upload_proposition = bool(
+        proposition_group and proposition_group.get("id")
+    )
+    if can_upload_proposition and all(
+        group.get("id") != proposition_group["id"] for group in owner_groups
+    ):
+        owner_groups = [*owner_groups, proposition_group]
     return render_template(
         "upload.html",
         upload_mode=upload_mode,
@@ -220,6 +251,10 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
         deadline_passed=deadline_passed,
         liberation_groups=liberation_groups,
         can_upload_minutes=can_upload_meeting_minutes(),
+        can_upload_proposition=can_upload_proposition,
+        proposition_owner_id=(
+            proposition_group["id"] if can_upload_proposition else ""
+        ),
     )
 
 
@@ -361,6 +396,16 @@ def document_upload(upload_mode):
 
     if (
         document_type == DocumentType.MEETING
+        and document_subtype == MeetingDocumentTypes.PROPOSITION
+    ):
+        if not has_capability("upload:meeting:proposition"):
+            return upload_error(t("flash.proposition_upload_not_allowed"))
+        proposition_group = _group_for_name(g.user, "styrit")
+        if not proposition_group or owner_id != proposition_group.get("id"):
+            return upload_error(t("flash.proposition_owner_styrit_only"))
+
+    if (
+        document_type == DocumentType.MEETING
         and document_subtype == MeetingDocumentTypes.MINUTES
         and not can_upload_meeting_minutes()
     ):
@@ -381,6 +426,12 @@ def document_upload(upload_mode):
         }
         if owner_id not in allowed_group_ids:
             return upload_error(t("flash.division_group_unavailable"))
+        actual_owner_id = owner_id
+        is_group = True
+    elif (
+        document_type == DocumentType.MEETING
+        and document_subtype == MeetingDocumentTypes.PROPOSITION
+    ):
         actual_owner_id = owner_id
         is_group = True
     else:
@@ -473,6 +524,15 @@ def upload_conflict_check():
 
     try:
         kind = DocumentType(document_type)
+        if (
+            kind == DocumentType.MEETING
+            and subtype == MeetingDocumentTypes.PROPOSITION.value
+        ):
+            if not has_capability("upload:meeting:proposition"):
+                abort(403)
+            proposition_group = _group_for_name(g.user, "styrit")
+            if not proposition_group or owner_id != proposition_group.get("id"):
+                abort(400)
         document_id = find_existing_document(
             owner_id,
             request.form.get("meeting_id", type=int),

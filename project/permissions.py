@@ -9,6 +9,7 @@ POLICY = {
                 "uploads:deadline_override",
                 "upload:meeting:minutes",
                 "upload:division:any_required_group",
+                "upload:meeting:proposition",
             }
         ),
         "styrit": frozenset(
@@ -17,6 +18,7 @@ POLICY = {
                 "documents:early_access",
                 "uploads:deadline_override",
                 "upload:meeting:minutes",
+                "upload:meeting:proposition",
             }
         ),
         "revisit": frozenset(

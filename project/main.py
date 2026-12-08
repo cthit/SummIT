@@ -10,7 +10,12 @@ from flask import (
     url_for,
 )
 
-from .auth import can_access_admin_pages, devmode_active, login_required
+from .auth import (
+    can_access_admin_pages,
+    devmode_active,
+    login_as_admin_required,
+    login_required,
+)
 from .mail_example import example_simple_mail
 from .i18n import LANGUAGES, t
 
@@ -24,6 +29,12 @@ def index():
         user=session.get("user") if session.get("authenticated") else None,
         can_access_admin_pages=can_access_admin_pages(),
     )
+
+
+@main.route("/admin/pages")
+@login_as_admin_required
+def admin_pages():
+    return render_template("admin_pages.html")
 
 
 @main.route("/lang/<lang_code>")
