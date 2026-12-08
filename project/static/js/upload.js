@@ -76,31 +76,40 @@ if (form) {
     const meetingSelect = form.querySelector(
       'select[name="meeting_document_subtype"]',
     );
-    const propositionOwnerId = form.dataset.propositionOwnerId;
+    const ownerRolesBySubtype = JSON.parse(form.dataset.meetingOwnerRoles);
 
     function updateMeetingOptions() {
-      const allowedForSelf = ["motion", "other"];
-      const isProposition = meetingSelect.value === "proposition";
-      if (isProposition && propositionOwnerId) {
-        ownerSelect.value = propositionOwnerId;
+      const allowedForSelf = ["motion", "interpellation", "other"];
+      const ownerRoles = ownerRolesBySubtype[meetingSelect.value];
+      if (ownerRoles) {
+        const selectedRole =
+          ownerSelect.selectedOptions[0]?.dataset.groupName;
+        if (!ownerRoles.includes(selectedRole)) {
+          ownerSelect.value =
+            ownerRoles.length === 1
+              ? Array.from(ownerSelect.options).find(
+                  (option) => option.dataset.groupName === ownerRoles[0],
+                )?.value || ""
+              : "";
+        }
       }
       meetingSelect
         .querySelectorAll('option:not([value=""])')
         .forEach((option) => {
-          option.hidden = (
+          option.hidden =
             ownerSelect.value === "self" &&
-            !allowedForSelf.includes(option.value)
-          ) || (option.value === "proposition" && !propositionOwnerId);
+            !allowedForSelf.includes(option.value);
           if (option.hidden && option.selected) meetingSelect.value = "";
         });
 
       ownerSelect
         .querySelectorAll('option:not([value=""])')
         .forEach((option) => {
-          option.disabled =
-            isProposition && option.value !== propositionOwnerId;
-          option.hidden =
-            isProposition && option.value !== propositionOwnerId;
+          option.disabled = Boolean(
+            ownerRoles &&
+              !ownerRoles.includes(option.dataset.groupName),
+          );
+          option.hidden = option.disabled;
         });
     }
 

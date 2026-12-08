@@ -96,9 +96,9 @@ Gamma as committees; societies are excluded.
 Server-side checks in `documents.py` remain authoritative for owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
 existence, and deadlines. Capability assignments are centralized in
-`project/permissions.py`; admin-page access, early document access, and deadline
-overrides are separate capabilities. Upload permissions are being migrated one
-document type at a time; see
+`project/permissions.py`; admin-page access, early document access, deadline
+overrides, and document-type permissions are separate capabilities. The
+meeting, division, and liberation upload policies are complete; see
 [`code-structure-new.md`](./code-structure-new.md#authorization-policy-follow-up).
 
 ## Persistence model

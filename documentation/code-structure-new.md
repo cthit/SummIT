@@ -1,8 +1,8 @@
 # Proposed SummIT code structure
 
 This document describes the target structure for issue #2 and tracks the
-phased implementation. The target shape should stay close to the current
-implementation; remaining phases are still planned.
+phased implementation. Phases 0–8 and the authorization policy follow-up are
+complete.
 
 The guiding rule is to separate HTTP handling, use-case rules, SQL, and browser
 behavior without adding layers that do not solve an existing problem.
@@ -124,7 +124,14 @@ operation and update callers when moving it.
   separates meeting, section, and liberation uploads into focused workflows.
   Section uploads show required and completed documents for the selected
   group and meeting; successful uploads return to that progress view.
-- Phase 8 remains and should be implemented as a separate, reviewable commit.
+- Phase 8 completed a maintainability review of routes, services, repositories,
+  capability policy, and tests. No code changes were warranted: SQL remains in
+  repositories, shared meeting selection and capabilities have single owners,
+  and public document listing and download use the same release-policy query.
+  The document route and repository remain cohesive around document workflows;
+  splitting them by line count alone would add indirection without clarifying
+  responsibilities. Authorization policy refinement remains a separate,
+  in-progress follow-up.
 
 ## Request and data flow
 
@@ -266,16 +273,18 @@ remains available without requiring login:
 | User/task | Target workflow |
 | --- | --- |
 | Public reader | Main page → view meeting documents → latest meeting by default → change meeting to browse older documents → open released documents grouped by relevance. |
-| Section representative | Login → upload section documents → latest meeting by default, with an obvious way to change it → choose a group → see that group's required documents → upload and get a clear result/remaining-work state. |
-| Liberation document submitter | Login → a distinct liberation-document task → choose the eligible committee-year and document type → upload. Keep this out of the ordinary section-document flow. |
-| Meeting admins (`motespresidit` and `styrit`) | Login → admin workspace for a meeting → manage its deadline and requirements, review/download submissions, and send announcements. Keep these tasks together in the meeting context. |
+| Section representative | Login → choose "Submit documents" → choose section documents → latest meeting by default, with an obvious way to change it → choose a group → see that group's required documents → upload and get a clear result/remaining-work state. |
+| Liberation document submitter | Login → choose "Submit documents" → choose the distinct liberation-document task → choose the eligible committee-year and document type → upload. Keep this out of the ordinary section-document flow. |
+| Meeting admins (`motespresidit` and `styrit`) | Login → choose Admin pages from the header or home page → open the meeting admin workspace → manage its deadline and requirements, review/download submissions, and send announcements. Keep these tasks together in the meeting context. |
 
 - Make the home page a task chooser rather than a welcome-only page. Signed-out
-  users can view meeting documents; protected tasks lead through login.
+  users can view meeting documents; protected tasks lead through login. Show a
+  single upload entry that leads to the upload-task chooser.
 - Split the current all-purpose upload form into task-specific entry points.
   Keep the existing document rules and server-side authorization; don't make
   users understand internal document categories when a task can provide the
   right context.
+- Provide one Admin pages hub linking to meeting and liberation administration.
 - Keep “submit a motion” explicitly low priority and outside this phase's
   implementation; do not present an unfinished workflow as a working option.
 - At Phase 7 completion, the shared admin rule included all three groups.
@@ -286,7 +295,7 @@ remains available without requiring login:
 - Keep CSS minimal, but allow structural and visual changes that are needed to
   make the new workflows clear and accessible.
 
-### Authorization policy follow-up (in progress)
+### Authorization policy follow-up (complete)
 
 Group capabilities are configured in `project/permissions.py`. Keep admin-page
 access (`motespresidit`, `styrit`), early document access (all three current
@@ -303,11 +312,10 @@ using the same policy to shape the form:
 | Division documents | Required groups that Gamma identifies as committees; members upload for their own groups, while `motespresidit` may choose any eligible committee. |
 | Liberation documents | A matching alumni group and configured requirement; `motespresidit` may choose any configured requirement group. |
 
-Implemented slices add the capability foundation, motion and proposition
-rules, and committee-only division owner restrictions. Proposition uploads are
-restricted to styrit and motespresidit, and always owned by styrit. Remaining
-upload types retain their previous behavior until their individual slices;
-minutes currently still use the previous three-group rule.
+Implemented policy slices cover all listed meeting, division, and liberation
+upload rules. The form reflects the allowed types and owners, while the routes
+enforce capabilities, role-matched ownership, committee requirements, and the
+motespresidit liberation override server-side.
 
 ### Phase 8: Final maintainability pass
 
@@ -327,7 +335,7 @@ new boundary is covered by focused tests before continuing.
 
 Implementation proceeds one phase at a time, with a separate commit per phase.
 The public overview and workflow redesign are complete in Phases 6 and 7.
-Authorization refinement is in progress; Phase 8 remains.
+The Phase 8 maintainability pass and authorization refinement are complete.
 
 ## Acceptance checks for the restructure
 

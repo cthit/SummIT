@@ -21,7 +21,7 @@
       method="post"
       enctype="multipart/form-data"
       data-upload-mode="{{ upload_mode.value }}"
-      data-proposition-owner-id="{{ proposition_owner_id }}"
+      data-meeting-owner-roles="{{ meeting_owner_roles|tojson|forceescape }}"
       data-requires="{{ requires|tojson|forceescape }}"
       data-max-file-size="{{ config['MAX_CONTENT_LENGTH'] }}"
       data-file-too-large-message="{{ t('error.file_too_large', max_mb=(config['MAX_CONTENT_LENGTH'] // 1000000)) }}"
@@ -61,10 +61,8 @@
     <select id="meetingDocumentSubtype" name="meeting_document_subtype" required>
       <option value="">{{ t('upload.select_type') }}</option>
       {% for doc_type in meeting_doc_types %}
-        {% if doc_type.value != 'minutes' or can_upload_minutes %}
-        {% if doc_type.value != 'proposition' or can_upload_proposition %}
+      {% if doc_type.value in available_meeting_doc_types %}
         <option value="{{ doc_type.value }}">{{ doc_type.name.replace('_', ' ').title() }}</option>
-        {% endif %}
         {% endif %}
       {% endfor %}
     </select>

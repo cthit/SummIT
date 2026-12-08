@@ -1,15 +1,23 @@
-# Minutes keeps its previous group set until that type's upload slice.
 POLICY = {
-    "authenticated": frozenset({"upload:meeting:motion"}),
+    "authenticated": frozenset(
+        {
+            "upload:meeting:motion",
+            "upload:meeting:interpellation",
+            "upload:meeting:other",
+        }
+    ),
     "groups": {
         "motespresidit": frozenset(
             {
                 "admin:pages",
                 "documents:early_access",
                 "uploads:deadline_override",
+                "upload:meeting:agenda",
                 "upload:meeting:minutes",
                 "upload:division:any_required_group",
                 "upload:meeting:proposition",
+                "upload:meeting:nominations",
+                "upload:liberation:any_required_group",
             }
         ),
         "styrit": frozenset(
@@ -17,16 +25,15 @@ POLICY = {
                 "admin:pages",
                 "documents:early_access",
                 "uploads:deadline_override",
-                "upload:meeting:minutes",
                 "upload:meeting:proposition",
             }
         ),
         "revisit": frozenset(
             {
                 "documents:early_access",
-                "upload:meeting:minutes",
             }
         ),
+        "valleb": frozenset({"upload:meeting:nominations"}),
     },
 }
 

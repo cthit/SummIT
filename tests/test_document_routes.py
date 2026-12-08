@@ -272,6 +272,17 @@ def test_liberation_upload_does_not_require_a_meeting(
     assert b'name="owner_id"' not in response.data
 
 
+def test_motespres_upload_choices_include_liberation_without_alumni(
+    client,
+):
+    _set_admin_user(client, "motespresidit")
+
+    response = client.get("/documents/upload")
+
+    assert response.status_code == 200
+    assert b"Submit liberation documents" in response.data
+
+
 def test_liberation_upload_uses_the_eligible_group_without_an_owner_field(
     client, monkeypatch
 ):
@@ -319,6 +330,94 @@ def test_liberation_upload_uses_the_eligible_group_without_an_owner_field(
     assert args[2]._id == "committee-1"
     assert args[3] is None
     assert args[4].value == "liberation"
+
+
+def test_motespres_can_upload_for_any_configured_liberation_requirement(
+    client, monkeypatch
+):
+    _set_admin_user(client, "motespresidit")
+    requirements = [
+        {
+            "group_name": "digit25",
+            "group_pretty_name": "digIT 25",
+            "super_group_id": "committee-1",
+        },
+        {
+            "group_name": "styrit25",
+            "group_pretty_name": "styrIT 25",
+            "super_group_id": "styrit-group",
+        },
+    ]
+    monkeypatch.setattr(
+        documents_module, "get_liberation_requires", lambda: requirements
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "fetch_meetings",
+        lambda: pytest.fail("Liberation uploads are not tied to meetings"),
+    )
+
+    form_response = client.get("/documents/upload/liberation")
+    assert form_response.status_code == 200
+    assert b"digIT 25" in form_response.data
+    assert b"styrIT 25" in form_response.data
+
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+    response = client.post(
+        "/documents/upload/liberation",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 test document"), "document.pdf"),
+            "document_type": "liberation",
+            "liberation_group_name": "styrit25",
+            "liberation_document_subtype": "verksamhetsberattelse",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][2]._id == "styrit-group"
+    assert uploads[0][0][3] is None
+
+
+def test_motespres_liberation_override_does_not_bypass_configured_requirements(
+    client, monkeypatch
+):
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(
+        documents_module,
+        "get_liberation_requires",
+        lambda: [
+            {
+                "group_name": "digit25",
+                "group_pretty_name": "digIT 25",
+                "super_group_id": "committee-1",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: pytest.fail("Requirement must be configured"),
+    )
+
+    response = client.post(
+        "/documents/upload/liberation",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 test document"), "document.pdf"),
+            "document_type": "liberation",
+            "liberation_group_name": "not-configured",
+            "liberation_document_subtype": "verksamhetsberattelse",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert b"not eligible to upload for the selected committee year" in response.data
 
 
 def test_upload_mode_cannot_be_changed_in_the_submitted_form(
@@ -466,7 +565,7 @@ def test_upload_choices_separate_document_tasks(client):
     assert b"/documents/upload/meeting" in response.data
 
 
-def test_non_styrit_meeting_upload_form_hides_proposition(
+def test_meeting_upload_form_hides_role_restricted_types_from_members(
     client, meeting, monkeypatch
 ):
     _mock_upload_form_dependencies(monkeypatch)
@@ -475,7 +574,9 @@ def test_non_styrit_meeting_upload_form_hides_proposition(
     response = client.get("/documents/upload/meeting")
 
     assert response.status_code == 200
-    assert b'<option value="proposition">' not in response.data
+    for subtype in ("proposition", "dagordning", "nomineringar", "minutes"):
+        assert f'<option value="{subtype}">'.encode() not in response.data
+    assert b'<option value="interpellation">' in response.data
 
 
 def test_styrit_meeting_upload_form_shows_proposition_with_styrit_owner(
@@ -489,8 +590,9 @@ def test_styrit_meeting_upload_form_shows_proposition_with_styrit_owner(
 
     assert response.status_code == 200
     assert b'<option value="proposition">' in response.data
-    assert b'data-proposition-owner-id="admin-group"' in response.data
     assert b'<option value="admin-group" data-group-name="styrit">' in response.data
+    for subtype in ("dagordning", "nomineringar", "minutes"):
+        assert f'<option value="{subtype}">'.encode() not in response.data
 
 
 def test_motespres_meeting_upload_form_offers_styrit_as_proposition_owner(
@@ -504,8 +606,24 @@ def test_motespres_meeting_upload_form_offers_styrit_as_proposition_owner(
 
     assert response.status_code == 200
     assert b'<option value="proposition">' in response.data
-    assert b'data-proposition-owner-id="styrit-group"' in response.data
     assert b'<option value="styrit-group" data-group-name="styrit">' in response.data
+    for subtype in ("dagordning", "nomineringar", "minutes"):
+        assert f'<option value="{subtype}">'.encode() in response.data
+
+
+def test_valleb_meeting_form_only_shows_role_owned_nominations(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "valleb")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/meeting")
+
+    assert response.status_code == 200
+    assert b'<option value="nomineringar">' in response.data
+    for subtype in ("dagordning", "minutes", "proposition"):
+        assert f'<option value="{subtype}">'.encode() not in response.data
 
 
 def test_homepage_is_a_task_hub_for_signed_in_users(client):
@@ -853,11 +971,11 @@ def test_non_admin_cannot_upload_minutes(client, meeting, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert b"Only motespresidit, styrit, and revisit may upload meeting minutes." in response.data
+    assert b"Only motespresidit may upload meeting minutes." in response.data
 
 
-@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit", "revisit"])
-def test_all_meeting_admin_groups_can_upload_minutes(
+@pytest.mark.parametrize("admin_group", ["motespresidit"])
+def test_only_motespresidit_can_upload_minutes(
     client, meeting, monkeypatch, admin_group
 ):
     _mock_upload_form_dependencies(monkeypatch)
@@ -880,6 +998,77 @@ def test_all_meeting_admin_groups_can_upload_minutes(
 
     assert response.status_code == 302
     assert uploads[0][0][5] == "minutes"
+
+
+@pytest.mark.parametrize(
+    ("group", "subtype", "allowed"),
+    [
+        ("motespresidit", "dagordning", True),
+        ("styrit", "dagordning", False),
+        ("motespresidit", "nomineringar", True),
+        ("valleb", "nomineringar", True),
+        ("styrit", "nomineringar", False),
+        ("motespresidit", "minutes", True),
+        ("styrit", "minutes", False),
+        ("revisit", "minutes", False),
+    ],
+)
+def test_restricted_meeting_uploads_follow_role_policy(
+    client, meeting, monkeypatch, group, subtype, allowed
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, group)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id="admin-group", meeting_document_subtype=subtype
+        ),
+        content_type="multipart/form-data",
+    )
+
+    if allowed:
+        assert response.status_code == 302
+        assert uploads[0][0][2]._id == "admin-group"
+        assert uploads[0][0][5] == subtype
+    else:
+        assert response.status_code == 200
+        assert uploads == []
+
+
+def test_motespres_cannot_upload_agenda_as_another_group(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "motespresidit")
+    with client.session_transaction() as session:
+        session["user"]["groups"].append(
+            {"id": "committee-1", "name": "committee", "prettyName": "Committee"}
+        )
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: pytest.fail("Agendas must be owned by motespresidit"),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id="committee-1", meeting_document_subtype="dagordning"
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert b"Agendas must be uploaded as motespresidit." in response.data
 
 
 def test_upload_rejects_a_forged_meeting_id(client, meeting, monkeypatch):
@@ -991,6 +1180,40 @@ def test_authenticated_user_can_upload_motion_personally_or_for_a_group(
     assert uploads[0][0][2]._id == expected_owner_id
     assert uploads[0][0][4] == DocumentType.MEETING
     assert uploads[0][0][5] == "motion"
+    assert uploads[0][0][6] is is_group
+
+
+@pytest.mark.parametrize(
+    ("owner_id", "expected_owner_id", "is_group"),
+    [
+        ("self", "member-1", False),
+        ("committee-1", "committee-1", True),
+    ],
+)
+@pytest.mark.parametrize("subtype", ["interpellation", "other"])
+def test_authenticated_user_can_upload_open_types_personally_or_for_a_group(
+    client, meeting, monkeypatch, owner_id, expected_owner_id, is_group, subtype
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(
+            owner_id=owner_id, meeting_document_subtype=subtype
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][2]._id == expected_owner_id
+    assert uploads[0][0][5] == subtype
     assert uploads[0][0][6] is is_group
 
 
@@ -1134,6 +1357,70 @@ def test_proposition_conflict_check_enforces_styrit_owner(
     )
 
     assert response.status_code == expected_status
+
+
+@pytest.mark.parametrize(
+    ("group", "subtype", "owner_id", "expected_status"),
+    [
+        ("styrit", "dagordning", "admin-group", 403),
+        ("motespresidit", "dagordning", "committee-1", 400),
+        ("valleb", "nomineringar", "admin-group", 200),
+    ],
+)
+def test_restricted_meeting_conflict_check_enforces_role_policy(
+    client, monkeypatch, group, subtype, owner_id, expected_status
+):
+    _set_admin_user(client, group)
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: None
+    )
+
+    response = client.post(
+        "/documents/upload/check",
+        data={
+            "document_type": "meeting",
+            "meeting_document_subtype": subtype,
+            "owner_id": owner_id,
+            "meeting_id": "7",
+        },
+    )
+
+    assert response.status_code == expected_status
+
+
+def test_motespres_liberation_conflict_check_uses_configured_group_owner(
+    client, monkeypatch
+):
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(
+        documents_module,
+        "get_liberation_requires",
+        lambda: [
+            {
+                "group_name": "digit25",
+                "group_pretty_name": "digIT 25",
+                "super_group_id": "committee-1",
+            }
+        ],
+    )
+    lookups = []
+    monkeypatch.setattr(
+        documents_module,
+        "find_existing_document",
+        lambda *args: lookups.append(args) or None,
+    )
+
+    response = client.post(
+        "/documents/upload/check",
+        data={
+            "document_type": "liberation",
+            "liberation_document_subtype": "verksamhetsberattelse",
+            "liberation_group_name": "digit25",
+        },
+    )
+
+    assert response.status_code == 200
+    assert lookups[0][0] == "committee-1"
 
 
 def test_duplicate_upload_is_reported_without_succeeding(

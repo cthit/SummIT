@@ -323,8 +323,8 @@ TRANSLATIONS = {
         "sv": "En uppladdningsdeadline krävs.",
     },
     "flash.minutes_upload_admin_only": {
-        "en": "Only motespresidit, styrit, and revisit may upload meeting minutes.",
-        "sv": "Endast mötespresidiet, styrit och revisIT får ladda upp mötesprotokoll.",
+        "en": "Only motespresidit may upload meeting minutes.",
+        "sv": "Endast mötespresidiet får ladda upp mötesprotokoll.",
     },
     "flash.deadline_after_meeting": {
         "en": "Deadline must be on or before the meeting date.",
@@ -396,9 +396,9 @@ TRANSLATIONS = {
         "en": "You can only upload meeting documents as yourself.",
         "sv": "Du kan bara ladda upp mötesdokument som dig själv.",
     },
-    "flash.self_motion_only": {
-        "en": "You can only upload motions or other documents as yourself.",
-        "sv": "Du kan bara ladda upp motioner eller övriga dokument som dig själv.",
+    "flash.self_meeting_type_restricted": {
+        "en": "As yourself, you can only upload motions, interpellations, or other documents.",
+        "sv": "Som privatperson kan du bara ladda upp motioner, interpellationer eller övriga dokument.",
     },
     "flash.no_subtype": {
         "en": "Please select a document subtype.",
@@ -415,6 +415,26 @@ TRANSLATIONS = {
     "flash.proposition_owner_styrit_only": {
         "en": "Propositions must be uploaded as styrit.",
         "sv": "Propositioner måste laddas upp som styrit.",
+    },
+    "flash.agenda_upload_motespresidit_only": {
+        "en": "Only motespresidit may upload agendas.",
+        "sv": "Endast mötespresidiet får ladda upp dagordningar.",
+    },
+    "flash.agenda_owner_motespresidit_only": {
+        "en": "Agendas must be uploaded as motespresidit.",
+        "sv": "Dagordningar måste laddas upp som mötespresidiet.",
+    },
+    "flash.nominations_upload_role_only": {
+        "en": "Only motespresidit or valleb may upload nominations.",
+        "sv": "Endast mötespresidiet eller valberedningen får ladda upp nomineringar.",
+    },
+    "flash.nominations_owner_role_only": {
+        "en": "Nominations must be uploaded as the matching motespresidit or valleb group.",
+        "sv": "Nomineringar måste laddas upp som motsvarande grupp för mötespresidiet eller valberedningen.",
+    },
+    "flash.minutes_owner_motespresidit_only": {
+        "en": "Meeting minutes must be uploaded as motespresidit.",
+        "sv": "Mötesprotokoll måste laddas upp som mötespresidiet.",
     },
     "flash.deadline_passed": {
         "en": "The upload deadline for this meeting has passed.",
@@ -441,8 +461,8 @@ TRANSLATIONS = {
         "sv": "Det finns redan ett dokument av typen {document_type} för denna {scope}.",
     },
     "flash.liberation_not_member": {
-        "en": "You are not a member of the selected committee year.",
-        "sv": "Du är inte medlem i det valda kommittéåret.",
+        "en": "You are not eligible to upload for the selected committee year.",
+        "sv": "Du har inte behörighet att ladda upp för det valda kommittéåret.",
     },
     "flash.upload_success": {
         "en": "Document uploaded successfully.",

@@ -18,7 +18,6 @@ from werkzeug.utils import secure_filename
 
 from .auth import (
     can_upload_after_deadline,
-    can_upload_meeting_minutes,
     has_capability,
     login_required,
 )
@@ -53,6 +52,41 @@ documents = Blueprint("documents", __name__)
 
 ALLOWED_UPLOAD_TYPES = {".pdf": b"%PDF-"}
 
+MEETING_UPLOAD_POLICIES = {
+    MeetingDocumentTypes.MOTION: ("upload:meeting:motion", None, None, None),
+    MeetingDocumentTypes.PROPOSITION: (
+        "upload:meeting:proposition",
+        ("styrit",),
+        "flash.proposition_upload_not_allowed",
+        "flash.proposition_owner_styrit_only",
+    ),
+    MeetingDocumentTypes.DAGORDNING: (
+        "upload:meeting:agenda",
+        ("motespresidit",),
+        "flash.agenda_upload_motespresidit_only",
+        "flash.agenda_owner_motespresidit_only",
+    ),
+    MeetingDocumentTypes.INTERPELLATION: (
+        "upload:meeting:interpellation",
+        None,
+        None,
+        None,
+    ),
+    MeetingDocumentTypes.NOMINERINGAR: (
+        "upload:meeting:nominations",
+        ("motespresidit", "valleb"),
+        "flash.nominations_upload_role_only",
+        "flash.nominations_owner_role_only",
+    ),
+    MeetingDocumentTypes.MINUTES: (
+        "upload:meeting:minutes",
+        ("motespresidit",),
+        "flash.minutes_upload_admin_only",
+        "flash.minutes_owner_motespresidit_only",
+    ),
+    MeetingDocumentTypes.OTHER: ("upload:meeting:other", None, None, None),
+}
+
 
 def _meeting_label(meeting):
     lp_int = int(meeting.study_period.lp)
@@ -81,6 +115,20 @@ def _group_for_name(user, group_name):
         ),
         None,
     )
+
+
+def _meeting_upload_owner_groups(user, document_subtype):
+    capability, role_names, _, _ = MEETING_UPLOAD_POLICIES[document_subtype]
+    if role_names is None or not has_capability(capability):
+        return []
+    if document_subtype == MeetingDocumentTypes.PROPOSITION:
+        group = _group_for_name(user, "styrit")
+        return [group] if group and group.get("id") else []
+    return [
+        group
+        for group in user.get("groups", [])
+        if group.get("name") in role_names and group.get("id")
+    ]
 
 
 def _document_access(user):
@@ -114,8 +162,12 @@ def _authorized_liberation_requirement(group_name):
         ),
         None,
     )
+    if not requirement:
+        return None
+    if has_capability("upload:liberation:any_required_group"):
+        return requirement
     alumni_names = {group.get("name") for group in g.user.get("alumni", [])}
-    return requirement if requirement and group_name in alumni_names else None
+    return requirement if group_name in alumni_names else None
 
 
 def _division_upload_groups(user, meeting_id, requires=None):
@@ -182,7 +234,7 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
             else fetch_meetings()
         )
     requires = {}
-    owner_groups = g.user.get("groups", [])
+    owner_groups = list(g.user.get("groups", []))
     if upload_mode == DocumentType.DIVISION:
         owner_groups = []
         if selected_meeting:
@@ -212,30 +264,47 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
     )
     liberation_groups = []
     if upload_mode == DocumentType.LIBERATION:
-        alumni_by_name = {
-            group.get("name")
-            for group in g.user.get("alumni", [])
-            if group.get("name")
-        }
-        liberation_groups = [
-            requirement
-            for requirement in get_liberation_requires()
-            if requirement["group_name"] in alumni_by_name
-        ]
-    can_upload_proposition = (
-        upload_mode == DocumentType.MEETING
-        and has_capability("upload:meeting:proposition")
-    )
-    proposition_group = (
-        _group_for_name(g.user, "styrit") if can_upload_proposition else None
-    )
-    can_upload_proposition = bool(
-        proposition_group and proposition_group.get("id")
-    )
-    if can_upload_proposition and all(
-        group.get("id") != proposition_group["id"] for group in owner_groups
-    ):
-        owner_groups = [*owner_groups, proposition_group]
+        requirements = get_liberation_requires()
+        if has_capability("upload:liberation:any_required_group"):
+            liberation_groups = requirements
+        else:
+            alumni_by_name = {
+                group.get("name")
+                for group in g.user.get("alumni", [])
+                if group.get("name")
+            }
+            liberation_groups = [
+                requirement
+                for requirement in requirements
+                if requirement["group_name"] in alumni_by_name
+            ]
+    available_meeting_doc_types = set()
+    meeting_owner_roles = {}
+    if upload_mode == DocumentType.MEETING:
+        for subtype, (
+            capability,
+            owner_roles,
+            _,
+            _,
+        ) in MEETING_UPLOAD_POLICIES.items():
+            if not has_capability(capability):
+                continue
+            if owner_roles is None:
+                available_meeting_doc_types.add(subtype.value)
+                continue
+            role_groups = _meeting_upload_owner_groups(g.user, subtype)
+            if not role_groups:
+                continue
+            available_meeting_doc_types.add(subtype.value)
+            meeting_owner_roles[subtype.value] = [
+                group["name"] for group in role_groups
+            ]
+            for group in role_groups:
+                if all(
+                    owner_group.get("id") != group["id"]
+                    for owner_group in owner_groups
+                ):
+                    owner_groups.append(group)
     return render_template(
         "upload.html",
         upload_mode=upload_mode,
@@ -244,17 +313,14 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
         user=g.user,
         owner_groups=owner_groups,
         meeting_doc_types=MeetingDocumentTypes,
+        available_meeting_doc_types=available_meeting_doc_types,
+        meeting_owner_roles=meeting_owner_roles,
         division_doc_types=DivisionDocumentTypes,
         liberation_doc_types=LiberationDocumentTypes,
         requires=requires,
         uploaded_types=uploaded_types,
         deadline_passed=deadline_passed,
         liberation_groups=liberation_groups,
-        can_upload_minutes=can_upload_meeting_minutes(),
-        can_upload_proposition=can_upload_proposition,
-        proposition_owner_id=(
-            proposition_group["id"] if can_upload_proposition else ""
-        ),
     )
 
 
@@ -266,7 +332,13 @@ def _upload_error(message, upload_mode, meetings=None, selected_meeting=None):
 @documents.route("/documents/upload")
 @login_required
 def upload_choices():
-    return render_template("upload_choices.html", user=g.user)
+    return render_template(
+        "upload_choices.html",
+        user=g.user,
+        can_upload_any_liberation_group=has_capability(
+            "upload:liberation:any_required_group"
+        ),
+    )
 
 
 @documents.route("/documents/upload/<upload_mode>", methods=["POST", "GET"])
@@ -368,8 +440,12 @@ def document_upload(upload_mode):
         return upload_error(t("flash.self_meeting_only"))
 
     # Validate that personal (self) uploads are only motion or other subtypes
-    if owner_id == "self" and document_subtype_str not in ["motion", "other"]:
-        return upload_error(t("flash.self_motion_only"))
+    if owner_id == "self" and document_subtype_str not in [
+        "motion",
+        "interpellation",
+        "other",
+    ]:
+        return upload_error(t("flash.self_meeting_type_restricted"))
 
     if not document_subtype_str:
         return upload_error(t("flash.no_subtype"))
@@ -387,29 +463,28 @@ def document_upload(upload_mode):
     except ValueError:
         return upload_error(t("flash.invalid_subtype"))
 
-    if (
-        document_type == DocumentType.MEETING
-        and document_subtype == MeetingDocumentTypes.MOTION
-        and not has_capability("upload:meeting:motion")
-    ):
-        abort(403)
-
-    if (
-        document_type == DocumentType.MEETING
-        and document_subtype == MeetingDocumentTypes.PROPOSITION
-    ):
-        if not has_capability("upload:meeting:proposition"):
-            return upload_error(t("flash.proposition_upload_not_allowed"))
-        proposition_group = _group_for_name(g.user, "styrit")
-        if not proposition_group or owner_id != proposition_group.get("id"):
-            return upload_error(t("flash.proposition_owner_styrit_only"))
-
-    if (
-        document_type == DocumentType.MEETING
-        and document_subtype == MeetingDocumentTypes.MINUTES
-        and not can_upload_meeting_minutes()
-    ):
-        return upload_error(t("flash.minutes_upload_admin_only"))
+    meeting_upload_policy = (
+        MEETING_UPLOAD_POLICIES.get(document_subtype)
+        if document_type == DocumentType.MEETING
+        else None
+    )
+    if meeting_upload_policy:
+        capability, owner_roles, permission_error, owner_error = (
+            meeting_upload_policy
+        )
+        if not has_capability(capability):
+            if permission_error:
+                return upload_error(t(permission_error))
+            abort(403)
+        if owner_roles is not None:
+            allowed_owner_ids = {
+                group["id"]
+                for group in _meeting_upload_owner_groups(
+                    g.user, document_subtype
+                )
+            }
+            if owner_id not in allowed_owner_ids:
+                return upload_error(t(owner_error))
 
     # Determine the actual owner ID (self or group). A user may only
     # upload on behalf of groups they are actually a member of - the
@@ -430,7 +505,8 @@ def document_upload(upload_mode):
         is_group = True
     elif (
         document_type == DocumentType.MEETING
-        and document_subtype == MeetingDocumentTypes.PROPOSITION
+        and meeting_upload_policy
+        and meeting_upload_policy[1] is not None
     ):
         actual_owner_id = owner_id
         is_group = True
@@ -524,15 +600,25 @@ def upload_conflict_check():
 
     try:
         kind = DocumentType(document_type)
-        if (
-            kind == DocumentType.MEETING
-            and subtype == MeetingDocumentTypes.PROPOSITION.value
-        ):
-            if not has_capability("upload:meeting:proposition"):
+        meeting_subtype = (
+            MeetingDocumentTypes(subtype)
+            if kind == DocumentType.MEETING and subtype
+            else None
+        )
+        meeting_upload_policy = MEETING_UPLOAD_POLICIES.get(meeting_subtype)
+        if meeting_upload_policy:
+            capability, owner_roles, _, _ = meeting_upload_policy
+            if not has_capability(capability):
                 abort(403)
-            proposition_group = _group_for_name(g.user, "styrit")
-            if not proposition_group or owner_id != proposition_group.get("id"):
-                abort(400)
+            if owner_roles is not None:
+                allowed_owner_ids = {
+                    group["id"]
+                    for group in _meeting_upload_owner_groups(
+                        g.user, meeting_subtype
+                    )
+                }
+                if owner_id not in allowed_owner_ids:
+                    abort(400)
         document_id = find_existing_document(
             owner_id,
             request.form.get("meeting_id", type=int),

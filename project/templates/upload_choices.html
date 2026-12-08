@@ -16,7 +16,7 @@
     </a>
     <p>{{ t('upload.meeting_description') }}</p>
   </li>
-  {% if user.alumni %}
+  {% if user.alumni or can_upload_any_liberation_group %}
   <li>
     <a href="{{ url_for('documents.document_upload', upload_mode='liberation') }}">
       {{ t('index.upload_liberation') }}

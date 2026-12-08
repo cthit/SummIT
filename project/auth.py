@@ -87,10 +87,6 @@ def can_upload_after_deadline():
     return has_capability("uploads:deadline_override")
 
 
-def can_upload_meeting_minutes():
-    return has_capability("upload:meeting:minutes")
-
-
 def login_as_admin_required(f):
     @wraps(f)
     @login_required
