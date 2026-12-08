@@ -51,5 +51,7 @@
       {% endif %}
     {% endwith %}
     {% block content %} {% endblock %}
+    <script defer src="{{ url_for('static', filename='js/forms.js') }}"></script>
+    {% block scripts %}{% endblock %}
   </body>
 </html>

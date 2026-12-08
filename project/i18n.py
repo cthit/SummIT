@@ -78,6 +78,10 @@ TRANSLATIONS = {
     "admin.study_period_label": {"en": "Study Period:", "sv": "Läsperiod:"},
     "admin.pick_a_date": {"en": "pick a date", "sv": "välj ett datum"},
     "admin.cancel": {"en": "Cancel", "sv": "Avbryt"},
+    "admin.request_failed": {
+        "en": "The request failed. Please try again.",
+        "sv": "Begäran misslyckades. Försök igen.",
+    },
     # Liberation admin
     "liberation.title": {"en": "Liberation Admin", "sv": "Ansvarsfrihetsadmin"},
     "liberation.required_documents": {

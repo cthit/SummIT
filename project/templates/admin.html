@@ -1,9 +1,17 @@
 {% extends "base.html" %} {% block content %}
+<div id="meetingAdmin"
+     data-requirements-url="{{ url_for('meeting_admin.get_meeting_requirements_json', meeting_id=0) }}"
+     data-download-url="{{ url_for('meeting_admin.download_meeting_documents', meeting_id=0) }}"
+     data-manage-url="{{ url_for('meeting_admin.manage_meeting', meeting_id=0) }}"
+     data-delete-url="{{ url_for('meeting_admin.delete_meeting', meeting_id=0) }}"
+     data-send-mail-url="{{ url_for('mail.send_mail_route', meeting_id=0) }}"
+     data-group-label="{{ t('admin.group') }}"
+     data-request-failed="{{ t('admin.request_failed') }}">
 <h1>{{ t('admin.title') }}</h1>
 
 <div class="center-content">
   <h2 class="inline-display">{{ t('meeting.select') }}</h2>
-  <select id="meetingSelect" onchange="loadMeetingRequirements()">
+  <select id="meetingSelect">
     <option value="">{{ t('meeting.select_placeholder') }}</option>
     {% for meeting in meetings %}
     <option value="{{ meeting.id }}">
@@ -15,84 +23,20 @@
   <a href="{{ url_for('meeting_admin.create_meeting_page') }}">{{ t('admin.create_meeting') }}</a>
 </div>
 
+<div id="meetingAdminError" class="flash flash-error hidden" role="alert"></div>
 <div id="requirementsContainer" class="hidden">
   <h2>{{ t('admin.requirements') }}</h2>
   <div id="requirementsTable"></div>
   <div class="center-content">
-    <button onclick="downloadMeetingDocuments()">{{ t('admin.download_documents') }}</button>
-    <button onclick="editMeeting()">{{ t('admin.edit_meeting') }}</button>
-    <button onclick="deleteMeeting()">{{ t('admin.delete_meeting') }}</button>
-    <button onclick="send_mail()">{{ t('admin.send_announcement') }}</button>
+    <button data-action="download">{{ t('admin.download_documents') }}</button>
+    <button data-action="edit">{{ t('admin.edit_meeting') }}</button>
+    <button data-action="delete" data-confirm="{{ t('admin.confirm_delete') }}">{{ t('admin.delete_meeting') }}</button>
+    <button data-action="announce" data-confirm="{{ t('admin.confirm_announcement') }}">{{ t('admin.send_announcement') }}</button>
   </div>
 </div>
+</div>
+{% endblock %}
 
-<script>
-let currentMeetingId = null;
-
-function loadMeetingRequirements() {
-  const select = document.getElementById('meetingSelect');
-  const meetingId = select.value;
-  const container = document.getElementById('requirementsContainer');
-  const tableDiv = document.getElementById('requirementsTable');
-  
-  if (!meetingId) {
-    container.style.display = 'none';
-    return;
-  }
-  
-  currentMeetingId = meetingId;
-  
-  fetch(`/admin/meeting-requirements/${meetingId}`)
-    .then(r => r.json())
-    .then(data => {
-      let html = '<table class="requirements-table"><thead><tr><th>{{ t('admin.group') }}</th>';
-      
-      data.doc_types.forEach(dt => {
-        html += `<th>${dt[1]}</th>`;
-      });
-      html += '</tr></thead><tbody>';
-      
-      data.groups.forEach(group => {
-        html += `<tr><td><strong>${group.pretty_name}</strong></td>`;
-        data.doc_types.forEach(dt => {
-          const checked = data.requires[group.id] && data.requires[group.id].includes(dt[0]) ? '✓' : '';
-          html += `<td>${checked}</td>`;
-        });
-        html += '</tr>';
-      });
-      
-      html += '</tbody></table>';
-      tableDiv.innerHTML = html;
-      container.style.display = 'block';
-    });
-}
-
-function editMeeting() {
-  if (currentMeetingId) {
-    location.href = `/admin/manage-meeting/${currentMeetingId}`;
-  }
-}
-
-function downloadMeetingDocuments() {
-  if (currentMeetingId) {
-    location.href = `/admin/download-meeting/${currentMeetingId}`;
-  }
-}
-
-
-function deleteMeeting() {
-  if (currentMeetingId && confirm('{{ t('admin.confirm_delete') }}')) {
-    location.href = `/admin/delete-meeting/${currentMeetingId}`;
-  }
-}
-
-function send_mail() {
-  if (currentMeetingId && confirm('{{ t('admin.confirm_announcement') }}')) {
-    // Reload afterwards so the flash message from the route is shown
-    fetch(`/admin/mail/send/${currentMeetingId}`, { method: 'POST' })
-      .then(() => location.reload());
-  }
-}
-</script>
-
+{% block scripts %}
+<script defer src="{{ url_for('static', filename='js/meeting-admin.js') }}"></script>
 {% endblock %}

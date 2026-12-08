@@ -6,7 +6,7 @@
   <select
     id="meetingSelect"
     name="meeting_id"
-    onchange="if (this.value) this.form.submit();"
+    data-auto-submit
   >
     <option value="">{{ t('meeting.select_placeholder') }}</option>
     {% for meeting in meetings %}
@@ -46,7 +46,7 @@
             {{ doc.name }}
           </a> ({{ doc.type }})
           <a href="{{ url_for('documents.delete_document_view', document_id=doc.id) }}"
-             onclick="return confirm('{{ t('doc.confirm_delete') }}');">{{ t('doc.delete') }}</a>
+             data-confirm="{{ t('doc.confirm_delete') }}">{{ t('doc.delete') }}</a>
         </li>
         {% endfor %}
       </ul>

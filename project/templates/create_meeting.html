@@ -5,6 +5,7 @@
   <div>
     <label for="meeting_date"><strong>{{ t('admin.meeting_date') }}</strong></label><br>
     <input id="meeting_date" name="meeting_date" type="date"
+           data-infer-url="{{ url_for('meeting_admin.infer_study_period_json') }}"
            value="{% if meeting %}{{ meeting.date }}{% endif %}" required {% if meeting %}disabled{% endif %} />
   </div>
 
@@ -22,7 +23,9 @@
       {% if meeting.study_period.lp|int == 5 %}{{ t('meeting.summer') }}{% else %}LP{{ meeting.study_period.lp|int }}{% endif %}
       {{ meeting.study_period.year }}
     {% else %}
-      <span id="sp-preview">{{ t('admin.pick_a_date') }}</span>
+      <span id="sp-preview"
+            data-pick-a-date="{{ t('admin.pick_a_date') }}"
+            data-unknown="unknown">{{ t('admin.pick_a_date') }}</span>
     {% endif %}
   </div>
 
@@ -58,24 +61,10 @@
   </div>
 </form>
 
-{% if not meeting %}
-<script>
-  document.getElementById("meeting_date").addEventListener("change", function () {
-    const preview = document.getElementById("sp-preview");
-    if (!this.value) {
-      preview.textContent = "{{ t('admin.pick_a_date') }}";
-      return;
-    }
-    fetch(`/admin/infer-study-period?date=${encodeURIComponent(this.value)}`)
-      .then((r) => r.json())
-      .then((data) => {
-        preview.textContent = data.label || "unknown";
-      })
-      .catch(() => {
-        preview.textContent = "unknown";
-      });
-  });
-</script>
-{% endif %}
+{% endblock %}
 
+{% block scripts %}
+{% if not meeting %}
+<script defer src="{{ url_for('static', filename='js/meeting-create.js') }}"></script>
+{% endif %}
 {% endblock %}

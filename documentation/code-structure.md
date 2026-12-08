@@ -26,7 +26,7 @@ maintenance and review guide, not an exhaustive API reference.
 │   ├── gamma/                   Gamma API client and response types
 │   ├── mail_config/             Jinja mail templates and static mail variables
 │   ├── templates/               Flask/Jinja HTML templates
-│   └── static/                  Browser stylesheets
+│   └── static/                  Browser stylesheets and JavaScript modules
 ├── summit_database/
 │   ├── seed.sql                 PostgreSQL schema and seed data
 │   └── Dockerfile               Database image definition
@@ -72,6 +72,9 @@ The application has six blueprints:
 5. Routes render a template, redirect with a translated flash message, or
    return a file/JSON response.
 6. Unexpected HTTP and application errors are rendered by `error.py`.
+
+Templates contain HTML and load browser behavior from external modules in
+`static/js/`; inline scripts and event-handler attributes are prohibited.
 
 The upload path applies browser-side controls in `templates/upload.html` and
 server-side checks in `documents.py`. Server-side checks include owner

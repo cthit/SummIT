@@ -110,6 +110,8 @@ operation and update callers when moving it.
 - Phase 3 routes are split into concern-specific blueprints. Meeting, document,
   mail, and requirement SQL is in repositories; Gamma group lookup is in
   `services/groups.py`.
+- Phase 4 browser behavior is in `static/js/`; templates only reference
+  external scripts, and a test rejects inline scripts and event handlers.
 - Remaining phases are still planned and should be implemented as separate,
   reviewable commits.
 

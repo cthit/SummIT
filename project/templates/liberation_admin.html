@@ -81,16 +81,16 @@
 </form>
 
 <div class="center-content">
-  <button onclick="sendLiberationMail()">{{ t('liberation.send_reminders') }}</button>
+  <button id="sendLiberationMail"
+          data-url="{{ url_for('mail.send_liberation_mail_route') }}"
+          data-confirm="{{ t('liberation.confirm_send') }}"
+          data-request-failed="{{ t('admin.request_failed') }}">
+    {{ t('liberation.send_reminders') }}
+  </button>
+  <div id="liberationMailError" class="flash flash-error hidden" role="alert"></div>
 </div>
+{% endblock %}
 
-<script>
-function sendLiberationMail() {
-  if (confirm('{{ t('liberation.confirm_send') }}')) {
-    fetch('{{ url_for("mail.send_liberation_mail_route") }}', { method: 'POST' })
-      .then(() => location.reload());
-  }
-}
-</script>
-
+{% block scripts %}
+<script defer src="{{ url_for('static', filename='js/liberation-admin.js') }}"></script>
 {% endblock %}
