@@ -95,11 +95,13 @@ Division owners must be both configured for that meeting and identified by
 Gamma as committees; societies are excluded.
 Server-side checks in `documents.py` remain authoritative for owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
-existence, and deadlines. Capability assignments are centralized in
-`project/permissions.py`; admin-page access, early document access, deadline
-overrides, and document-type permissions are separate capabilities. The
-meeting, division, and liberation upload policies are complete; see
-[`code-structure-new.md`](./code-structure-new.md#authorization-policy-follow-up).
+existence, and deadlines. A confirmed replacement updates the existing
+document slot without changing its category metadata. Capability assignments
+are centralized in `project/permissions.py`; admin-page access, early document
+access, deadline overrides, and document-type permissions are separate
+capabilities. Division upload owners are restricted to committees configured
+for the selected meeting; the form shows submission progress and warns when a
+selected document type is not required.
 
 ## Persistence model
 
@@ -111,7 +113,8 @@ through one of `MeetingDocuments`, `DivisionDocuments`, or
 
 Meetings refer to a `StudyPeriods` row and must have a deadline. Requirement
 tables connect meetings or liberation group instances to required document
-types. `SentMails` makes scheduled mail operations idempotent.
+types. `SentMails` records successful scheduled-mail sends so later runs can skip
+them.
 
 OAuth callback URLs are generated from the request during local development.
 The production Compose file sets `PUBLIC_URL=https://summit.chalmers.it`, so
@@ -154,6 +157,6 @@ upload limits are supplied through `.env` or Portainer stack variables;
 
 ## Verification scope
 
-This page documents the structure observed on `dev`. It does not claim that
+This page describes the current application structure; it does not claim that
 all backlog issues are closed. See [`issue-status.md`](./issue-status.md) for
-the issue-by-issue evidence review and the limitations of that verification.
+the issue-by-issue implementation evidence.
