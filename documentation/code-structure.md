@@ -11,6 +11,7 @@ maintenance and review guide, not an exhaustive API reference.
 │   ├── __init__.py              Flask application factory and configuration
 │   ├── auth.py                  OAuth login, session setup, and access guards
 │   ├── main.py                  Home, language, and profile routes
+│   ├── public.py                Public meeting overview and document downloads
 │   ├── documents.py             Signed-in document listing and upload routes
 │   ├── meeting_admin.py         Meeting administration routes
 │   ├── liberation_admin.py      Liberation administration routes
@@ -49,12 +50,13 @@ upload-size limit, initializes the database and OAuth client, registers the
 blueprints, installs error handlers, and registers the `send-due-mails` CLI
 command.
 
-The application has six blueprints:
+The application has seven blueprints:
 
 | Blueprint | Responsibility | Main surfaces |
 | --- | --- | --- |
 | `auth` | Login, logout, and user/session setup | OAuth callbacks and access decorators |
 | `main` | Home, language, and profile pages | `/`, `/lang/...`, `/profile` |
+| `public` | Public meeting overview and released documents | `/meetings/...` |
 | `documents` | Signed-in document listing, upload, download, and deletion | `/documents/...` |
 | `meeting_admin` | Meeting administration and exports | `/admin`, `/admin/...` |
 | `liberation_admin` | Liberation requirements administration | `/admin/liberation/...` |
@@ -76,10 +78,15 @@ The application has six blueprints:
 Templates contain HTML and load browser behavior from external modules in
 `static/js/`; inline scripts and event-handler attributes are prohibited.
 
+The public meeting overview uses a dedicated repository query for meeting
+documents and division documents tied to the meeting's study period. Public
+access begins one day after the upload deadline; `motespresidit` and `styrit`
+can access them earlier. Liberation documents are not part of this overview.
+
 The upload path applies browser-side controls in `templates/upload.html` and
 server-side checks in `documents.py`. Server-side checks include owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
-existence, and deadline rules.
+existence, deadline rules, and admin-only minutes uploads.
 
 ## Persistence model
 
@@ -89,7 +96,7 @@ record stores common metadata and a filesystem path. A document is classified
 through one of `MeetingDocuments`, `DivisionDocuments`, or
 `LiberationDocuments`, with a type table for each classification.
 
-Meetings refer to a `StudyPeriods` row and may have a deadline. Requirement
+Meetings refer to a `StudyPeriods` row and must have a deadline. Requirement
 tables connect meetings or liberation group instances to required document
 types. `SentMails` makes scheduled mail operations idempotent.
 

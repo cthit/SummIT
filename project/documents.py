@@ -279,6 +279,15 @@ def document_upload():
             t("flash.invalid_subtype"), meetings, selected_meeting
         )
 
+    if (
+        document_type == DocumentType.MEETING
+        and document_subtype == MeetingDocumentTypes.MINUTES
+        and not is_admin()
+    ):
+        return _upload_error(
+            t("flash.minutes_upload_admin_only"), meetings, selected_meeting
+        )
+
     # Determine the actual owner ID (self or group). A user may only
     # upload on behalf of groups they are actually a member of - the
     # form value cannot be trusted.

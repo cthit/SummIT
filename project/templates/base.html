@@ -13,6 +13,9 @@
       <a href="{{ url_for('main.index') }}">
         {{ t('nav.home') }}
       </a>
+      <a href="{{ url_for('public.meeting_overview') }}">
+        {{ t('nav.meetings') }}
+      </a>
       {% if g.user %}
         <a href="{{ url_for('documents.doc') }}">
           {{ t('nav.documents') }}

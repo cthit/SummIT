@@ -30,6 +30,7 @@ class MeetingDocumentTypes(StrEnum):
     DAGORDNING = "dagordning"
     INTERPELLATION = "interpellation"
     NOMINERINGAR = "nomineringar"
+    MINUTES = "minutes"
     OTHER = "other"
 
 

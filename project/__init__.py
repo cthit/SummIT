@@ -8,6 +8,7 @@ from .liberation_admin import bp as liberation_admin_blueprint
 from .meeting_admin import meeting_admin as meeting_admin_blueprint
 from .main import main as main_blueprint
 from .mail import mail as mail_blueprint
+from .public import public as public_blueprint
 from .database import db
 from .i18n import t
 from .tasks import register_cli
@@ -68,6 +69,7 @@ def create_app():
     app.register_blueprint(auth_blueprint)
 
     app.register_blueprint(main_blueprint)
+    app.register_blueprint(public_blueprint)
     app.register_blueprint(documents_blueprint)
     app.register_blueprint(meeting_admin_blueprint)
     app.register_blueprint(liberation_admin_blueprint)

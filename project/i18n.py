@@ -16,6 +16,7 @@ TRANSLATIONS = {
     "nav.documents": {"en": "Documents", "sv": "Dokument"},
     "nav.meeting_admin": {"en": "Meeting Admin", "sv": "Mötesadmin"},
     "nav.liberation_admin": {"en": "Liberation Admin", "sv": "Ansvarsfrihetsadmin"},
+    "nav.meetings": {"en": "Meeting Documents", "sv": "Möteshandlingar"},
     "nav.profile": {"en": "Profile", "sv": "Profil"},
     "nav.login": {"en": "Login", "sv": "Logga in"},
     "nav.logout": {"en": "Logout", "sv": "Logga ut"},
@@ -25,6 +26,30 @@ TRANSLATIONS = {
         "en": "Easy handling of meeting related things and stuff.",
         "sv": "Enkel hantering av mötesrelaterade saker och ting.",
     },
+    # Public meeting overview
+    "public.title": {"en": "Meeting Documents", "sv": "Möteshandlingar"},
+    "public.meeting_documents": {
+        "en": "Meeting documents",
+        "sv": "Möteshandlingar",
+    },
+    "public.division_documents": {
+        "en": "Division reports and plans",
+        "sv": "Sektionsrapporter och planer",
+    },
+    "public.meeting_date": {"en": "Meeting date:", "sv": "Mötesdatum:"},
+    "public.release_pending": {
+        "en": "Documents will be public from {release_at}.",
+        "sv": "Handlingarna blir offentliga från {release_at}.",
+    },
+    "public.no_deadline": {
+        "en": "Documents are not public because this meeting has no deadline.",
+        "sv": "Handlingarna är inte offentliga eftersom mötet saknar deadline.",
+    },
+    "public.no_documents": {
+        "en": "No documents have been added for this meeting.",
+        "sv": "Inga handlingar har lagts till för detta möte.",
+    },
+    "public.unknown_group": {"en": "Unknown group", "sv": "Okänd grupp"},
     # Login
     "login.title": {"en": "Login", "sv": "Logga in"},
     "login.extra_groups": {
@@ -196,6 +221,14 @@ TRANSLATIONS = {
         "sv": "Ogiltigt mötesdatum eller deadline.",
     },
     "flash.invalid_deadline": {"en": "Invalid deadline.", "sv": "Ogiltig deadline."},
+    "flash.deadline_required": {
+        "en": "An upload deadline is required.",
+        "sv": "En uppladdningsdeadline krävs.",
+    },
+    "flash.minutes_upload_admin_only": {
+        "en": "Only motespresidit and styrit may upload meeting minutes.",
+        "sv": "Endast motespresidit och styrit får ladda upp mötesprotokoll.",
+    },
     "flash.deadline_after_meeting": {
         "en": "Deadline must be on or before the meeting date.",
         "sv": "Deadline måste vara samma dag som mötet eller tidigare.",

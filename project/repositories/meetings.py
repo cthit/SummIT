@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 def create_meeting(
     meeting_date: datetime.date,
     study_period: StudyPeriod,
-    deadline: datetime.datetime | None = None,
+    deadline: datetime.datetime,
 ) -> Meeting | None:
     conn = get_db()
     try:
@@ -85,7 +85,7 @@ def fetch_meeting(meeting_id) -> Meeting | None:
 
 
 def update_meeting_deadline(
-    meeting_id: int, deadline: datetime.datetime | None
+    meeting_id: int, deadline: datetime.datetime
 ) -> bool:
     conn = get_db()
     try:

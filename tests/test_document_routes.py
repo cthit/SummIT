@@ -10,14 +10,16 @@ from flask import Flask
 from project.auth import auth as auth_blueprint
 from project import main as main_module
 import project.documents as documents_module
+import project.meeting_admin as meeting_admin_module
+import project.public as public_module
 from project.documents import documents as documents_blueprint
 from project.domain.documents import DuplicateDocumentError
 from project.domain.meetings import LP, Meeting, StudyPeriod
 from project.i18n import t
 from project.liberation_admin import bp as liberation_admin_blueprint
-import project.meeting_admin as meeting_admin_module
 from project.meeting_admin import meeting_admin as meeting_admin_blueprint
 from project.mail import mail as mail_blueprint
+from project.public import public as public_blueprint
 
 
 @pytest.fixture
@@ -34,6 +36,7 @@ def client():
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(main_module.main)
     app.register_blueprint(documents_blueprint)
+    app.register_blueprint(public_blueprint)
     app.register_blueprint(meeting_admin_blueprint)
     app.register_blueprint(liberation_admin_blueprint)
     app.register_blueprint(mail_blueprint)
@@ -50,6 +53,17 @@ def client():
             "alumni": [],
         }
     return client
+
+
+def _set_admin_user(client, group_name="motespresidit"):
+    with client.session_transaction() as session:
+        session["user"] = {
+            "id": "admin-1",
+            "groups": [
+                {"id": "admin-group", "name": group_name, "prettyName": "Admin"}
+            ],
+            "alumni": [],
+        }
 
 
 @pytest.fixture
@@ -172,19 +186,195 @@ def test_meeting_admin_defaults_to_the_latest_meeting(client, meeting, monkeypat
     monkeypatch.setattr(
         meeting_admin_module, "fetch_meetings", lambda: [older, latest]
     )
-    with client.session_transaction() as session:
-        session["user"] = {
-            "id": "admin-1",
-            "groups": [
-                {"id": "admin-1", "name": "motespresidit", "prettyName": "Admin"}
-            ],
-            "alumni": [],
-        }
+    _set_admin_user(client)
 
     response = client.get("/admin")
 
     assert response.status_code == 200
     assert re.search(rb'<option value="8"\s+selected>', response.data)
+
+
+def test_meeting_deadline_cannot_be_cleared(client, meeting, monkeypatch):
+    _set_admin_user(client)
+    monkeypatch.setattr(meeting_admin_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        meeting_admin_module,
+        "get_meeting_form_data",
+        lambda: {"groups": [], "division_doc_types": []},
+    )
+    monkeypatch.setattr(
+        meeting_admin_module,
+        "update_meeting_deadline",
+        lambda *args: pytest.fail("A meeting deadline cannot be cleared"),
+    )
+
+    response = client.post("/admin/manage-meeting/7", data={"deadline": ""})
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/admin/manage-meeting/7")
+
+
+def test_public_meeting_overview_lists_meeting_and_division_documents(
+    client, meeting, monkeypatch
+):
+    meeting = replace(meeting, deadline=datetime.now() - timedelta(days=2))
+    documents = [
+        {
+            "id": 31,
+            "name": "agenda.pdf",
+            "owner_id": "member-1",
+            "category": "meeting",
+            "type": "dagordning",
+        },
+        {
+            "id": 32,
+            "name": "report.pdf",
+            "owner_id": "division-1",
+            "category": "division",
+            "type": "kvartal verksamhetsrapport",
+        },
+    ]
+    monkeypatch.setattr(public_module, "fetch_meetings", lambda: [meeting])
+    fetched = []
+
+    def fetch_documents(meeting_id, admin, current_time):
+        fetched.append((meeting_id, admin))
+        return documents
+
+    monkeypatch.setattr(
+        public_module, "fetch_public_meeting_documents", fetch_documents
+    )
+    monkeypatch.setattr(
+        public_module,
+        "get_groups",
+        lambda: [("division-1", "division", "Division One")],
+    )
+
+    response = client.get("/meetings")
+
+    assert response.status_code == 200
+    assert fetched == [(meeting.id, False)]
+    assert b"agenda.pdf" in response.data
+    assert b"report.pdf" in response.data
+    assert b"Division One" in response.data
+
+
+def test_public_meeting_overview_works_anonymously_without_meetings(
+    client, monkeypatch
+):
+    with client.session_transaction() as session:
+        session.clear()
+    monkeypatch.setattr(public_module, "fetch_meetings", lambda: [])
+    monkeypatch.setattr(
+        public_module,
+        "fetch_public_meeting_documents",
+        lambda *args: pytest.fail("No meeting query should run without meetings"),
+    )
+
+    response = client.get("/meetings")
+
+    assert response.status_code == 200
+    assert b"No meetings are available." in response.data
+
+
+def test_public_meeting_overview_hides_documents_until_release(
+    client, meeting, monkeypatch
+):
+    meeting = replace(meeting, deadline=datetime.now() + timedelta(days=1))
+    monkeypatch.setattr(public_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        public_module, "fetch_public_meeting_documents", lambda *args: []
+    )
+
+    response = client.get("/meetings")
+
+    assert response.status_code == 200
+    assert b"Documents will be public from" in response.data
+
+
+def test_public_meeting_without_deadline_keeps_documents_private(
+    client, meeting, monkeypatch
+):
+    monkeypatch.setattr(public_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        public_module, "fetch_public_meeting_documents", lambda *args: []
+    )
+
+    response = client.get("/meetings")
+
+    assert response.status_code == 200
+    assert b"Documents are not public because this meeting has no deadline." in response.data
+
+
+def test_admin_can_view_documents_before_the_release_time(
+    client, meeting, monkeypatch
+):
+    meeting = replace(meeting, deadline=datetime.now() + timedelta(days=1))
+    _set_admin_user(client, "styrit")
+    monkeypatch.setattr(public_module, "fetch_meetings", lambda: [meeting])
+    fetched = []
+
+    def fetch_documents(meeting_id, admin, current_time):
+        fetched.append(admin)
+        return [
+            {
+                "id": 41,
+                "name": "minutes.pdf",
+                "owner_id": "admin-group",
+                "category": "meeting",
+                "type": "minutes",
+            }
+        ]
+
+    monkeypatch.setattr(
+        public_module, "fetch_public_meeting_documents", fetch_documents
+    )
+
+    response = client.get("/meetings")
+
+    assert response.status_code == 200
+    assert fetched == [True]
+    assert b"minutes.pdf" in response.data
+
+
+def test_public_document_download_respects_repository_visibility(
+    client, monkeypatch
+):
+    with client.session_transaction() as session:
+        session.clear()
+    checks = []
+
+    def denied_document(meeting_id, document_id, admin, current_time):
+        checks.append((meeting_id, document_id, admin))
+        return None
+
+    monkeypatch.setattr(
+        public_module, "fetch_public_meeting_document", denied_document
+    )
+
+    response = client.get("/meetings/7/documents/44")
+
+    assert response.status_code == 404
+    assert checks == [(7, 44, False)]
+
+
+def test_public_document_download_serves_visible_file(client, tmp_path, monkeypatch):
+    file_path = tmp_path / "agenda.pdf"
+    file_path.write_bytes(b"%PDF-1.7 test")
+    monkeypatch.setattr(
+        public_module,
+        "fetch_public_meeting_document",
+        lambda *args: {
+            "id": 44,
+            "name": "agenda.pdf",
+            "file_path": str(file_path),
+        },
+    )
+
+    response = client.get("/meetings/7/documents/44")
+
+    assert response.status_code == 200
+    assert response.data == b"%PDF-1.7 test"
 
 
 def test_upload_rejects_an_owner_outside_the_users_groups(
@@ -205,6 +395,51 @@ def test_upload_rejects_an_owner_outside_the_users_groups(
     )
 
     assert response.status_code == 200
+
+
+def test_non_admin_cannot_upload_minutes(client, meeting, monkeypatch):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: pytest.fail("Minutes uploads require an admin"),
+    )
+
+    response = client.post(
+        "/documents/upload",
+        data=_valid_upload_data(meeting_document_subtype="minutes"),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert b"Only motespresidit and styrit may upload meeting minutes." in response.data
+
+
+@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit"])
+def test_both_meeting_admin_groups_can_upload_minutes(
+    client, meeting, monkeypatch, admin_group
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, admin_group)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload",
+        data=_valid_upload_data(
+            owner_id="admin-group", meeting_document_subtype="minutes"
+        ),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][5] == "minutes"
 
 
 def test_upload_rejects_a_forged_meeting_id(client, meeting, monkeypatch):
@@ -328,5 +563,6 @@ def test_routes_are_registered_under_their_concern_blueprints(client):
     endpoints = client.application.view_functions
 
     assert "documents.doc" in endpoints
+    assert "public.meeting_overview" in endpoints
     assert "meeting_admin.admin" in endpoints
     assert "liberation_admin.liberation_admin" in endpoints

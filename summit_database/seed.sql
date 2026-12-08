@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS Meetings (
     meeting_date DATE UNIQUE,
     study_period_id INTEGER REFERENCES StudyPeriods(study_period_id),
     -- Upload deadline for the meeting's documents (server-local time)
-    deadline TIMESTAMP
+    deadline TIMESTAMP NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS DocumentOwners (

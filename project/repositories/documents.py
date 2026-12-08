@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import logging
 from pathlib import Path
@@ -17,6 +18,39 @@ from ..domain.documents import (
 
 logger = logging.getLogger(__name__)
 UPLOAD_BASE: Path = Path("/") / "data" / "uploads"
+
+_PUBLIC_MEETING_DOCUMENTS_CTE = """
+WITH eligible_meeting AS (
+    SELECT meeting_id, study_period_id
+    FROM Meetings
+    WHERE meeting_id = %s
+      AND (
+        %s
+        OR (
+          deadline IS NOT NULL
+          AND deadline + INTERVAL '1 day' <= %s
+        )
+      )
+), public_documents AS (
+    SELECT d.document_id, d.document_name, d.file_path, d.gamma_owner_id,
+           'meeting'::text AS category, mdt.type_name
+    FROM eligible_meeting m
+    JOIN MeetingDocuments md ON md.meeting_id = m.meeting_id
+    JOIN Documents d ON d.document_id = md.document_id
+    JOIN MeetingDocumentTypes mdt ON mdt.type_id = md.type_id
+    WHERE d.file_path IS NOT NULL
+
+    UNION ALL
+
+    SELECT d.document_id, d.document_name, d.file_path, d.gamma_owner_id,
+           'division'::text AS category, ddt.type_name
+    FROM eligible_meeting m
+    JOIN DivisionDocuments dd ON dd.study_period_id = m.study_period_id
+    JOIN Documents d ON d.document_id = dd.document_id
+    JOIN DivisionDocumentTypes ddt ON ddt.type_id = dd.type_id
+    WHERE d.file_path IS NOT NULL
+)
+"""
 
 
 def upload_document(
@@ -450,6 +484,65 @@ def fetch_document_by_id(document_id: int, allowed_owner_ids: list[str]) -> dict
         return None
 
     return {"id": row[0], "name": row[1], "file_path": row[2], "owner_id": row[3]}
+
+
+def _fetch_public_meeting_documents(
+    meeting_id: int,
+    is_admin: bool,
+    current_time: datetime.datetime,
+    document_id: int | None = None,
+) -> list[dict]:
+    query = _PUBLIC_MEETING_DOCUMENTS_CTE + """
+    SELECT document_id, document_name, file_path, gamma_owner_id, category, type_name
+    FROM public_documents
+    """
+    params: list[object] = [meeting_id, is_admin, current_time]
+    if document_id is not None:
+        query += " WHERE document_id = %s;"
+        params.append(document_id)
+    else:
+        query += """
+        ORDER BY category, type_name, gamma_owner_id, document_name;
+        """
+
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = [cur.fetchone()] if document_id is not None else cur.fetchall()
+
+    documents = []
+    for row in rows:
+        if row is None:
+            continue
+        document = {
+            "id": row[0],
+            "name": row[1],
+            "owner_id": row[3],
+            "category": row[4],
+            "type": row[5],
+        }
+        if document_id is not None:
+            document["file_path"] = row[2]
+        documents.append(document)
+    return documents
+
+
+def fetch_public_meeting_documents(
+    meeting_id: int, is_admin: bool, current_time: datetime.datetime
+) -> list[dict]:
+    return _fetch_public_meeting_documents(meeting_id, is_admin, current_time)
+
+
+def fetch_public_meeting_document(
+    meeting_id: int,
+    document_id: int,
+    is_admin: bool,
+    current_time: datetime.datetime,
+) -> dict | None:
+    documents = _fetch_public_meeting_documents(
+        meeting_id, is_admin, current_time, document_id
+    )
+    return documents[0] if documents else None
 
 
 def delete_document(document_id: int, allowed_owner_ids: list[str]) -> bool:

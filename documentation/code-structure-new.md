@@ -1,8 +1,8 @@
 # Proposed SummIT code structure
 
-This is a proposal for restructuring the WIP application before adding the
-public meeting overview and related issue #2 features. It describes a target
-shape and migration sequence; it does not describe the current implementation.
+This document describes the target structure for issue #2 and tracks the
+phased implementation. The target shape should stay close to the current
+implementation; remaining phases are still planned.
 
 The guiding rule is to separate HTTP handling, use-case rules, SQL, and browser
 behavior without adding layers that do not solve an existing problem.
@@ -30,6 +30,7 @@ project/
 ├── __init__.py                 # App factory; config and extension registration
 ├── auth.py                     # OAuth, session setup, login/admin guards
 ├── main.py                     # Public home, language, and profile routes
+├── public.py                   # Public meeting overview and document downloads
 ├── documents.py                # Signed-in document routes
 ├── meeting_admin.py            # Meeting administration routes
 ├── liberation_admin.py         # Liberation administration routes
@@ -115,6 +116,10 @@ operation and update callers when moving it.
 - Phase 5 reuses the navigation already shared by `base.html`, adds shared
   meeting, deadline, and document-list components, and defaults selectors to
   the latest meeting without treating an invalid explicit ID as a default.
+- Phase 6 adds a public meeting overview backed by a dedicated repository
+  query for meeting and study-period division documents. They become public
+  one day after the required deadline; `motespresidit` and `styrit` can view
+  them earlier and are the only groups allowed to upload minutes.
 - Remaining phases are still planned and should be implemented as separate,
   reviewable commits.
 
@@ -152,11 +157,12 @@ Browser
 | Meeting and liberation administration | Authorized admins |
 | Mail actions | Authorized admins |
 
-The public overview must use a dedicated repository query and an explicit
-publication allowlist. It must not reuse the personal-document query or the
-admin ZIP-export query. Uploading a file must not make it public by default.
-Motion visibility and the transition from agenda to minutes need explicit
-rules before those documents are included publicly.
+The public overview uses a dedicated repository query restricted to meeting
+documents and division documents tied to the selected meeting's study period.
+It does not reuse the personal-document query or admin ZIP-export query, and it
+never includes liberation documents. Files become public one day after the
+meeting deadline; `motespresidit` and `styrit` can view them earlier. Meetings
+require a deadline, and only those admin groups may upload minutes.
 
 ## Database and fresh-launch assumption
 
@@ -165,7 +171,7 @@ initial schema for the target application. Therefore:
 
 - No migration of existing WIP records is required for this restructure.
 - Schema changes needed for visibility, minutes, or document lifecycle can be
-  designed directly into `schema.sql`.
+  designed directly into `seed.sql`.
 - The existing seed SQL should become a clean empty-database bootstrap, with
   only required lookup/reference data included.
 - Test setup should create a fresh database/schema and be repeatable.
@@ -197,9 +203,9 @@ migration framework solely to support this restructure.
 
 - Confirm this target layout and keep the current site behavior unchanged
   during the first extraction.
-- Decide publication rules for each public document type, especially motions
-  and meeting minutes.
-- Decide which existing admin group is authorized to upload minutes.
+- Publication policy is now set: all meeting and study-period division
+  documents are public one day after the required deadline; `motespresidit`
+  and `styrit` can view them earlier and upload minutes.
 
 ### Phase 1: Add characterization tests
 
@@ -239,10 +245,14 @@ migration framework solely to support this restructure.
 
 ### Phase 6: Public overview and issue #2 features
 
-- Add the public route and public-only document query.
+- Add the public route and public-only document query. **Complete:** the
+  overview lists meeting and division documents; downloads recheck the same
+  release policy.
 - Implement publication and meeting lifecycle rules before rendering files.
-- Add agenda, nominations, reports, motions, and minutes as their visibility
-  rules are agreed and tested.
+  **Complete:** publication is one day after the required deadline; admins
+  bypass it.
+- Include agenda, nominations, reports, motions, minutes, and other meeting
+  documents. Minutes uploads are restricted to `motespresidit` and `styrit`.
 
 ### Phase 7: Workflow usability
 
@@ -267,12 +277,11 @@ Also do a small maintainability check at the end of each implementation phase:
 remove obsolete code, check that shared rules have one owner, and ensure the
 new boundary is covered by focused tests before continuing.
 
-## Next step after reviewing this proposal
+## Implementation status
 
-Once the proposed structure and boundaries are agreed, begin implementation
-with Phase 0 and proceed one phase at a time. The restructure is delivered
-incrementally; the public meeting overview is implemented in Phase 6 after
-the shared access, query, and presentation boundaries are ready.
+Implementation proceeds one phase at a time, with a separate commit per phase.
+The public overview is in Phase 6; publication and minutes-upload rules are
+recorded above.
 
 ## Acceptance checks for the restructure
 
@@ -290,6 +299,5 @@ the shared access, query, and presentation boundaries are ready.
 
 ## Not included in this proposal
 
-- Choosing detailed publication rules for motions and minutes.
 - Building the full motion-review workflow from issue #20.
 - Introducing an ORM, frontend framework, or elaborate generic service layer.

@@ -267,20 +267,26 @@ def manage_meeting(meeting_id):
     form_data = get_meeting_form_data()
 
     if request.method == "POST":
-        # Update the deadline (an empty field clears it)
         deadline_str = request.form.get("deadline")
-        deadline = None
-        if deadline_str:
-            try:
-                deadline = datetime.combine(
-                    date.fromisoformat(deadline_str), time(23, 59)
-                )
-            except ValueError:
-                flash(t("flash.invalid_deadline"), "error")
-                return redirect(url_for("meeting_admin.manage_meeting", meeting_id=meeting_id))
-            if deadline.date() > meeting.date:
-                flash(t("flash.deadline_after_meeting"), "error")
-                return redirect(url_for("meeting_admin.manage_meeting", meeting_id=meeting_id))
+        if not deadline_str:
+            flash(t("flash.deadline_required"), "error")
+            return redirect(
+                url_for("meeting_admin.manage_meeting", meeting_id=meeting_id)
+            )
+        try:
+            deadline = datetime.combine(
+                date.fromisoformat(deadline_str), time(23, 59)
+            )
+        except ValueError:
+            flash(t("flash.invalid_deadline"), "error")
+            return redirect(
+                url_for("meeting_admin.manage_meeting", meeting_id=meeting_id)
+            )
+        if deadline.date() > meeting.date:
+            flash(t("flash.deadline_after_meeting"), "error")
+            return redirect(
+                url_for("meeting_admin.manage_meeting", meeting_id=meeting_id)
+            )
         if not update_meeting_deadline(meeting_id, deadline):
             flash(t("flash.deadline_update_failed"), "error")
             return redirect(url_for("meeting_admin.admin"))

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "components/meeting_selector.html" import meeting_selector with context %}
+{% block content %}
+<h1>{{ t('public.title') }}</h1>
+{{ meeting_selector(meetings, selected_meeting) }}
+
+{% if selected_meeting %}
+<p>
+  <strong>{{ t('public.meeting_date') }}</strong>
+  {{ selected_meeting.date }}
+</p>
+
+{% if release_pending %}
+  {% if release_at %}
+  <p>{{ t('public.release_pending', release_at=release_at.strftime('%Y-%m-%d %H:%M')) }}</p>
+  {% else %}
+  <p>{{ t('public.no_deadline') }}</p>
+  {% endif %}
+{% elif meeting_documents or division_documents %}
+  {% if meeting_documents %}
+  <h2>{{ t('public.meeting_documents') }}</h2>
+  <ul>
+    {% for document in meeting_documents %}
+    <li>
+      <a href="{{ url_for('public.download_meeting_document', meeting_id=selected_meeting.id, document_id=document.id) }}">
+        {{ document.name }}
+      </a>
+      ({{ document.type.replace('_', ' ').title() }})
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if division_documents %}
+  <h2>{{ t('public.division_documents') }}</h2>
+  <ul>
+    {% for document in division_documents %}
+    <li>
+      <a href="{{ url_for('public.download_meeting_document', meeting_id=selected_meeting.id, document_id=document.id) }}">
+        {{ document.name }}
+      </a>
+      ({{ document.type.replace('_', ' ').title() }} —
+      {{ group_names.get(document.owner_id, t('public.unknown_group')) }})
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% else %}
+<p>{{ t('public.no_documents') }}</p>
+{% endif %}
+{% endif %}
+{% endblock %}
