@@ -10,7 +10,7 @@ from flask import (
     url_for,
 )
 
-from .auth import devmode_active, is_admin, login_required
+from .auth import can_access_admin_pages, devmode_active, login_required
 from .mail_example import example_simple_mail
 from .i18n import LANGUAGES, t
 
@@ -22,7 +22,7 @@ def index():
     return render_template(
         "index.html",
         user=session.get("user") if session.get("authenticated") else None,
-        is_admin=is_admin(),
+        can_access_admin_pages=can_access_admin_pages(),
     )
 
 

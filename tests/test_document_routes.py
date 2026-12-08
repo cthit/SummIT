@@ -64,7 +64,7 @@ def _set_admin_user(client, group_name="motespresidit"):
             ],
             "alumni": [],
         }
-        session["admin"] = group_name in {"motespresidit", "styrit", "revisit"}
+        session["admin"] = group_name in {"motespresidit", "styrit"}
 
 
 @pytest.fixture
@@ -77,8 +77,17 @@ def meeting():
 
 
 def _mock_upload_form_dependencies(monkeypatch):
-    monkeypatch.setattr(documents_module, "get_document_requires", lambda meeting_id: {})
+    monkeypatch.setattr(
+        documents_module,
+        "get_document_requires",
+        lambda meeting_id: {"committee-1": ["budget"]},
+    )
     monkeypatch.setattr(documents_module, "get_liberation_requires", lambda: [])
+    monkeypatch.setattr(
+        documents_module,
+        "get_groups",
+        lambda: [("committee-1", "committee", "Committee")],
+    )
     monkeypatch.setattr(
         documents_module, "fetch_documents_for_meeting", lambda *args: {}
     )
@@ -354,6 +363,98 @@ def test_division_upload_returns_to_progress_for_the_selected_meeting(
     assert uploads[0][4] == DocumentType.DIVISION
 
 
+def test_motespres_division_form_excludes_societies_and_unrequired_groups(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(
+        documents_module,
+        "get_document_requires",
+        lambda meeting_id: {
+            "committee-1": ["budget"],
+            "committee-2": ["budget"],
+            "society-8bit": ["budget"],
+        },
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "get_groups",
+        lambda: [
+            ("committee-1", "committee", "Committee 1"),
+            ("committee-2", "committee", "Committee 2"),
+        ],
+    )
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/division")
+
+    assert response.status_code == 200
+    assert b'value="committee-1"' in response.data
+    assert b'value="committee-2"' in response.data
+    assert b'value="society-8bit"' not in response.data
+
+
+@pytest.mark.parametrize(
+    ("group", "owner_id", "allowed"),
+    [
+        ("member", "committee-1", True),
+        ("member", "committee-2", False),
+        ("motespresidit", "committee-2", True),
+        ("motespresidit", "society-8bit", False),
+    ],
+)
+def test_division_upload_owner_must_be_a_member_or_required_committee(
+    client, meeting, monkeypatch, group, owner_id, allowed
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    if group == "motespresidit":
+        _set_admin_user(client, group)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "get_document_requires",
+        lambda meeting_id: {
+            "committee-1": ["budget"],
+            "committee-2": ["budget"],
+            "society-8bit": ["budget"],
+        },
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "get_groups",
+        lambda: [
+            ("committee-1", "committee", "Committee 1"),
+            ("committee-2", "committee", "Committee 2"),
+        ],
+    )
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/division",
+        data=_valid_upload_data(
+            owner_id=owner_id,
+            document_type="division",
+            division_document_subtype="budget",
+        ),
+        content_type="multipart/form-data",
+    )
+
+    if allowed:
+        assert response.status_code == 302
+        assert len(uploads) == 1
+        assert uploads[0][0][2]._id == owner_id
+    else:
+        assert response.status_code == 200
+        assert b"This group is not eligible" in response.data
+        assert uploads == []
+
+
 def test_upload_choices_separate_document_tasks(client):
     response = client.get("/documents/upload")
 
@@ -372,12 +473,17 @@ def test_homepage_is_a_task_hub_for_signed_in_users(client):
     assert b"Submit a motion" not in response.data
 
 
-def test_homepage_shows_administration_for_all_three_admin_groups(client):
-    for group in ("motespresidit", "styrit", "revisit"):
+def test_homepage_shows_administration_only_for_admin_page_groups(client):
+    for group in ("motespresidit", "styrit"):
         _set_admin_user(client, group)
         response = client.get("/")
         assert response.status_code == 200
         assert b"Meeting administration" in response.data
+
+    _set_admin_user(client, "revisit")
+    response = client.get("/")
+    assert response.status_code == 200
+    assert b"Meeting administration" not in response.data
 
 
 def test_anonymous_homepage_links_to_public_documents_and_login(client):
@@ -578,8 +684,8 @@ def test_admin_can_view_documents_before_the_release_time(
     assert b"minutes.pdf" in response.data
 
 
-@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit", "revisit"])
-def test_all_admin_groups_can_open_meeting_admin(
+@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit"])
+def test_admin_page_groups_can_open_meeting_admin(
     client, monkeypatch, admin_group
 ):
     _set_admin_user(client, admin_group)
@@ -588,6 +694,15 @@ def test_all_admin_groups_can_open_meeting_admin(
     response = client.get("/admin")
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/admin", "/admin/liberation"])
+def test_revisit_cannot_open_admin_pages(client, path):
+    _set_admin_user(client, "revisit")
+
+    response = client.get(path)
+
+    assert response.status_code == 401
 
 
 def test_public_document_download_respects_repository_visibility(
@@ -734,6 +849,77 @@ def test_upload_enforces_deadline_on_the_server_for_non_admins(
     )
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("group", "can_upload_late"),
+    [
+        ("motespresidit", True),
+        ("styrit", True),
+        ("revisit", False),
+    ],
+)
+def test_deadline_override_uses_its_own_capability(
+    client, meeting, monkeypatch, group, can_upload_late
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, group)
+    expired_meeting = replace(meeting, deadline=datetime.now() - timedelta(days=1))
+    monkeypatch.setattr(
+        documents_module, "fetch_meetings", lambda: [expired_meeting]
+    )
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(owner_id="admin-group"),
+        content_type="multipart/form-data",
+    )
+
+    if can_upload_late:
+        assert response.status_code == 302
+        assert len(uploads) == 1
+    else:
+        assert response.status_code == 200
+        assert b"The upload deadline for this meeting has passed." in response.data
+        assert uploads == []
+
+
+@pytest.mark.parametrize(
+    ("owner_id", "expected_owner_id", "is_group"),
+    [
+        ("self", "member-1", False),
+        ("committee-1", "committee-1", True),
+    ],
+)
+def test_authenticated_user_can_upload_motion_personally_or_for_a_group(
+    client, meeting, monkeypatch, owner_id, expected_owner_id, is_group
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/meeting",
+        data=_valid_upload_data(owner_id=owner_id),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert uploads[0][0][2]._id == expected_owner_id
+    assert uploads[0][0][4] == DocumentType.MEETING
+    assert uploads[0][0][5] == "motion"
+    assert uploads[0][0][6] is is_group
 
 
 def test_duplicate_upload_is_reported_without_succeeding(

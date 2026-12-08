@@ -26,7 +26,7 @@
     </li>
     {% endif %}
     <li><a href="{{ url_for('documents.doc') }}">{{ t('index.my_uploads') }}</a></li>
-    {% if is_admin %}
+    {% if can_access_admin_pages %}
     <li><a href="{{ url_for('meeting_admin.admin') }}">{{ t('index.admin') }}</a></li>
     <li><a href="{{ url_for('liberation_admin.liberation_admin') }}">{{ t('index.liberation_admin') }}</a></li>
     {% endif %}

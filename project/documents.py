@@ -16,7 +16,12 @@ from flask import (
 )
 from werkzeug.utils import secure_filename
 
-from .auth import is_admin, login_required
+from .auth import (
+    can_upload_after_deadline,
+    can_upload_meeting_minutes,
+    has_capability,
+    login_required,
+)
 from .domain.documents import (
     DocumentOwner,
     DocumentType,
@@ -40,6 +45,7 @@ from .repositories.requirements import (
     get_document_requires,
     get_liberation_requires,
 )
+from .services.groups import get_groups
 from .services.meetings import select_meeting
 
 logger = logging.getLogger(__name__)
@@ -95,6 +101,25 @@ def _authorized_liberation_requirement(group_name):
     return requirement if requirement and group_name in alumni_names else None
 
 
+def _division_upload_groups(user, meeting_id, requires=None):
+    if requires is None:
+        requires = get_document_requires(meeting_id)
+
+    required_group_ids = set(requires)
+    committee_groups = [
+        {"id": group_id, "prettyName": pretty_name}
+        for group_id, _, pretty_name in get_groups()
+        if group_id in required_group_ids
+    ]
+    if has_capability("upload:division:any_required_group"):
+        return committee_groups
+
+    member_group_ids = set(_group_ids(user))
+    return [
+        group for group in committee_groups if group["id"] in member_group_ids
+    ]
+
+
 @documents.route("/documents")
 @login_required
 def doc():
@@ -139,11 +164,15 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
             if upload_mode == DocumentType.LIBERATION
             else fetch_meetings()
         )
-    requires = (
-        get_document_requires(selected_meeting.id)
-        if upload_mode == DocumentType.DIVISION and selected_meeting
-        else {}
-    )
+    requires = {}
+    owner_groups = g.user.get("groups", [])
+    if upload_mode == DocumentType.DIVISION:
+        owner_groups = []
+        if selected_meeting:
+            requires = get_document_requires(selected_meeting.id)
+            owner_groups = _division_upload_groups(
+                g.user, selected_meeting.id, requires
+            )
     uploaded_types = {}
     if upload_mode == DocumentType.DIVISION and selected_meeting:
         uploaded_documents = fetch_documents_for_meeting(
@@ -182,6 +211,7 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
         meetings=meetings,
         selected_meeting=selected_meeting,
         user=g.user,
+        owner_groups=owner_groups,
         meeting_doc_types=MeetingDocumentTypes,
         division_doc_types=DivisionDocumentTypes,
         liberation_doc_types=LiberationDocumentTypes,
@@ -189,7 +219,7 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
         uploaded_types=uploaded_types,
         deadline_passed=deadline_passed,
         liberation_groups=liberation_groups,
-        can_upload_minutes=is_admin(),
+        can_upload_minutes=can_upload_meeting_minutes(),
     )
 
 
@@ -294,7 +324,7 @@ def document_upload(upload_mode):
         document_type != DocumentType.LIBERATION
         and selected_meeting.deadline
         and datetime.now() > selected_meeting.deadline
-        and not is_admin()
+        and not can_upload_after_deadline()
     ):
         return upload_error(t("flash.deadline_passed"))
 
@@ -324,8 +354,15 @@ def document_upload(upload_mode):
 
     if (
         document_type == DocumentType.MEETING
+        and document_subtype == MeetingDocumentTypes.MOTION
+        and not has_capability("upload:meeting:motion")
+    ):
+        abort(403)
+
+    if (
+        document_type == DocumentType.MEETING
         and document_subtype == MeetingDocumentTypes.MINUTES
-        and not is_admin()
+        and not can_upload_meeting_minutes()
     ):
         return upload_error(t("flash.minutes_upload_admin_only"))
 
@@ -338,6 +375,14 @@ def document_upload(upload_mode):
     elif owner_id == "self":
         actual_owner_id = g.user["id"]
         is_group = False
+    elif document_type == DocumentType.DIVISION:
+        allowed_group_ids = {
+            group["id"] for group in _division_upload_groups(g.user, selected_meeting.id)
+        }
+        if owner_id not in allowed_group_ids:
+            return upload_error(t("flash.division_group_unavailable"))
+        actual_owner_id = owner_id
+        is_group = True
     else:
         allowed_group_ids = {grp.get("id") for grp in g.user.get("groups", [])}
         if owner_id not in allowed_group_ids:

@@ -164,7 +164,7 @@ The public overview uses a dedicated repository query restricted to meeting
 documents and division documents tied to the selected meeting's study period.
 It does not reuse the personal-document query or admin ZIP-export query, and it
 never includes liberation documents. Files become public one day after the
-meeting deadline. The target admin groups are `motespresidit`, `styrit`, and
+meeting deadline. Early access belongs to `motespresidit`, `styrit`, and
 `revisit`; meetings require a deadline.
 
 ## Database and fresh-launch assumption
@@ -268,7 +268,7 @@ remains available without requiring login:
 | Public reader | Main page → view meeting documents → latest meeting by default → change meeting to browse older documents → open released documents grouped by relevance. |
 | Section representative | Login → upload section documents → latest meeting by default, with an obvious way to change it → choose a group → see that group's required documents → upload and get a clear result/remaining-work state. |
 | Liberation document submitter | Login → a distinct liberation-document task → choose the eligible committee-year and document type → upload. Keep this out of the ordinary section-document flow. |
-| Meeting admins (`motespresidit`, `styrit`, and `revisit`) | Login → admin workspace for a meeting → manage its deadline and requirements, review/download submissions, and send announcements. Keep these tasks together in the meeting context. |
+| Meeting admins (`motespresidit` and `styrit`) | Login → admin workspace for a meeting → manage its deadline and requirements, review/download submissions, and send announcements. Keep these tasks together in the meeting context. |
 
 - Make the home page a task chooser rather than a welcome-only page. Signed-out
   users can view meeting documents; protected tasks lead through login.
@@ -278,15 +278,35 @@ remains available without requiring login:
   right context.
 - Keep “submit a motion” explicitly low priority and outside this phase's
   implementation; do not present an unfinished workflow as a working option.
-- Keep `motespresidit`, `styrit`, and `revisit` consistent as meeting admins,
-  early document viewers, and minutes uploaders. Revisit this policy only if
-  the owner changes it later.
-- The shared admin authorization rule and focused tests include all three
-  groups.
+- At Phase 7 completion, the shared admin rule included all three groups.
+  Authorization was later split into explicit capabilities; see the follow-up
+  below.
 - Home, public-document browsing, section uploads, liberation uploads, and
   meeting-admin entry points are covered by focused route/template tests.
 - Keep CSS minimal, but allow structural and visual changes that are needed to
   make the new workflows clear and accessible.
+
+### Authorization policy follow-up (in progress)
+
+Group capabilities are configured in `project/permissions.py`. Keep admin-page
+access (`motespresidit`, `styrit`), early document access (all three current
+admin groups), and deadline overrides (`motespresidit`, `styrit`) separate.
+Apply upload rules one type at a time, enforcing each rule on the server and
+using the same policy to shape the form:
+
+| Document type | Uploader and owner rule |
+| --- | --- |
+| Motion, interpellation, other | Any authenticated user; self or a group they belong to. |
+| Proposition | `styrit`; owned by `styrit`. |
+| Agenda and minutes | `motespresidit`; owned by `motespresidit`. |
+| Nominations | `motespresidit` or `valleb`; owned by the matching role group. |
+| Division documents | Required groups that Gamma identifies as committees; members upload for their own groups, while `motespresidit` may choose any eligible committee. |
+| Liberation documents | A matching alumni group and configured requirement; `motespresidit` may choose any configured requirement group. |
+
+Implemented slices add the capability foundation, motion rule, and
+committee-only division owner restrictions. Remaining upload types retain
+their previous behavior until their individual slices; minutes currently still
+use the previous three-group rule.
 
 ### Phase 8: Final maintainability pass
 
@@ -305,8 +325,8 @@ new boundary is covered by focused tests before continuing.
 ## Implementation status
 
 Implementation proceeds one phase at a time, with a separate commit per phase.
-The public overview and workflow redesign are complete in Phases 6 and 7;
-publication and authorization rules are recorded above. Phase 8 remains.
+The public overview and workflow redesign are complete in Phases 6 and 7.
+Authorization refinement is in progress; Phase 8 remains.
 
 ## Acceptance checks for the restructure
 

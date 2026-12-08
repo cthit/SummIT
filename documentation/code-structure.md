@@ -89,11 +89,15 @@ signed-in users get direct tasks for section and eligible liberation uploads.
 `/documents/upload` is a task chooser, and separate upload routes show only
 the fields for meeting, division, or liberation documents. Division uploads
 show requirement and submission progress for the selected group and meeting.
+Division owners must be both configured for that meeting and identified by
+Gamma as committees; societies are excluded.
 Server-side checks in `documents.py` remain authoritative for owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
-existence, deadlines, and admin-only minutes uploads.
-The shared admin guard includes `motespresidit`, `styrit`, and `revisit` for
-admin routes, early document access, and minutes uploads.
+existence, and deadlines. Capability assignments are centralized in
+`project/permissions.py`; admin-page access, early document access, and deadline
+overrides are separate capabilities. Upload permissions are being migrated one
+document type at a time; see
+[`code-structure-new.md`](./code-structure-new.md#authorization-policy-follow-up).
 
 ## Persistence model
 

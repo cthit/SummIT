@@ -4,7 +4,7 @@ from pathlib import Path
 
 from flask import Blueprint, abort, render_template, request, send_file
 
-from .auth import is_admin
+from .auth import can_view_early_documents
 from .repositories.documents import (
     fetch_public_meeting_document,
     fetch_public_meeting_documents,
@@ -25,10 +25,12 @@ def meeting_overview():
         request.args.get("meeting_id", type=int),
         default_latest="meeting_id" not in request.args,
     )
-    admin = is_admin()
+    early_access = can_view_early_documents()
     current_time = datetime.now()
     documents = (
-        fetch_public_meeting_documents(selected_meeting.id, admin, current_time)
+        fetch_public_meeting_documents(
+            selected_meeting.id, early_access, current_time
+        )
         if selected_meeting
         else []
     )
@@ -39,7 +41,7 @@ def meeting_overview():
     )
     release_pending = bool(
         selected_meeting
-        and not admin
+        and not early_access
         and (release_at is None or current_time < release_at)
     )
     division_documents = [
@@ -68,7 +70,7 @@ def meeting_overview():
 @public.route("/meetings/<int:meeting_id>/documents/<int:document_id>")
 def download_meeting_document(meeting_id: int, document_id: int):
     document = fetch_public_meeting_document(
-        meeting_id, document_id, is_admin(), datetime.now()
+        meeting_id, document_id, can_view_early_documents(), datetime.now()
     )
     if not document:
         abort(404)

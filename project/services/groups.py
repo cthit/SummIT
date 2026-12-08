@@ -38,6 +38,7 @@ def get_groups():
             )
             for entry in entries
             if entry.super_group.id in whitelist
+            and entry.super_group.type == "committee"
         ]
 
         if not filtered_groups:

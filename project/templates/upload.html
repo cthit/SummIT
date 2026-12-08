@@ -11,8 +11,8 @@
 {% endif %}
 {% endif %}
 
-{% if upload_mode.value == 'division' and not user.groups %}
-<p>{{ t('upload.no_section_groups') }}</p>
+{% if upload_mode.value == 'division' and selected_meeting and not owner_groups %}
+<p>{{ t('upload.no_division_upload_groups') }}</p>
 {% elif upload_mode.value == 'liberation' and not liberation_groups %}
 <p>{{ t('upload.no_liberation_requirements') }}</p>
 {% elif selected_meeting or upload_mode.value == 'liberation' %}
@@ -47,7 +47,7 @@
       {% if upload_mode.value == 'meeting' %}
       <option value="self">{{ t('upload.myself') }}</option>
       {% endif %}
-      {% for group in user.groups %}
+      {% for group in owner_groups %}
       <option value="{{ group.id }}">{{ group.prettyName }}</option>
       {% endfor %}
     </select>

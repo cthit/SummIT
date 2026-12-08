@@ -15,6 +15,8 @@ import logging
 import os
 import requests
 
+from .permissions import has_capability as _has_capability
+
 logger = logging.getLogger(__name__)
 
 load_dotenv()
@@ -62,19 +64,33 @@ def login_required(f):
     return decorated_function
 
 
-def is_admin():
-    user = session.get("user", {})
-    user_groups = [group.get("name", "") for group in user.get("groups", [])]
-    return any(
-        group in user_groups for group in ("motespresidit", "styrit", "revisit")
+def has_capability(capability):
+    return _has_capability(
+        session.get("user"), is_authenticated(), capability
     )
+
+
+def can_access_admin_pages():
+    return has_capability("admin:pages")
+
+
+def can_view_early_documents():
+    return has_capability("documents:early_access")
+
+
+def can_upload_after_deadline():
+    return has_capability("uploads:deadline_override")
+
+
+def can_upload_meeting_minutes():
+    return has_capability("upload:meeting:minutes")
 
 
 def login_as_admin_required(f):
     @wraps(f)
     @login_required
     def decorated_function(*args, **kwargs):
-        if not is_admin():
+        if not can_access_admin_pages():
             return render_template("denied.html"), 401
         return f(*args, **kwargs)
 
@@ -128,12 +144,9 @@ def callback():
         r.headers.update({"Authorization": auth_header})
         groups_response = r.get(f"{client_api_groups_for}/{id}").json()
 
-        # Filter groups to only include committees.
+        # Keep non-alumni memberships for meeting-document ownership.
         # Key groups on the SUPER-group id (digIT), not the yearly group
-        # instance (digit25): DocumentRequire rows, the group whitelist and
-        # the zip export all identify groups by super-group id, so document
-        # ownership must use the same id space. Dedupe since a user can be
-        # a member of several instances of the same super-group.
+        # instance (digit25), and dedupe repeated memberships.
         active_groups_by_id = {}
         for group in groups_response:
             super_group = group.get("superGroup", {})
@@ -242,7 +255,7 @@ def callback():
     session["user"] = essential_user_info
     # Don't store the full token to save space
     session["authenticated"] = True
-    session["admin"] = is_admin()
+    session["admin"] = can_access_admin_pages()
 
     return redirect(url_for("main.index"))
 

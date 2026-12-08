@@ -234,9 +234,9 @@ TRANSLATIONS = {
         "en": "Choose a meeting above to continue.",
         "sv": "Välj ett möte ovan för att fortsätta.",
     },
-    "upload.no_section_groups": {
-        "en": "You are not a member of a section that can submit these documents.",
-        "sv": "Du är inte medlem i någon sektion som kan lämna in dessa dokument.",
+    "upload.no_division_upload_groups": {
+        "en": "No eligible committees are available for division uploads for this meeting.",
+        "sv": "Inga behöriga kommittéer kan lämna in sektionsdokument för det här mötet.",
     },
     "upload.no_liberation_requirements": {
         "en": "There are no required liberation documents available for your groups.",
@@ -405,6 +405,10 @@ TRANSLATIONS = {
     "flash.not_group_member": {
         "en": "You are not a member of that group.",
         "sv": "Du är inte medlem i den gruppen.",
+    },
+    "flash.division_group_unavailable": {
+        "en": "This group is not eligible to submit division documents for this meeting.",
+        "sv": "Den här gruppen får inte lämna in sektionsdokument för det här mötet.",
     },
     "flash.pdf_only": {
         "en": "Only PDF files are allowed.",
