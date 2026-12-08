@@ -2,7 +2,9 @@
 {% from "components/meeting_selector.html" import meeting_selector with context %}
 {% block content %}
 <h1>{{ t('doc.title') }}</h1>
-<h2>{{ t('doc.upload_prompt') }} <a href="/documents/upload">{{ t('doc.click_here') }}</a></h2>
+<h2>{{ t('doc.upload_prompt') }}
+  <a href="{{ url_for('documents.upload_choices') }}">{{ t('doc.click_here') }}</a>
+</h2>
 {{ meeting_selector(meetings, selected_meeting) }}
 {% if selected_meeting %}
 <div>

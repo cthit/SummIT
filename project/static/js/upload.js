@@ -1,117 +1,97 @@
 const form = document.getElementById("uploadForm");
 if (form) {
-  const requirements = JSON.parse(form.dataset.requires);
+  const mode = form.dataset.uploadMode;
   const ownerSelect = form.querySelector('select[name="owner_id"]');
-  const meetingRadio = form.querySelector(
-    'input[name="document_type"][value="meeting"]',
-  );
-  const divisionRadio = form.querySelector(
-    'input[name="document_type"][value="division"]',
-  );
-  const liberationRadio = form.querySelector(
-    'input[name="document_type"][value="liberation"]',
-  );
-  const meetingSelect = form.querySelector(
-    'select[name="meeting_document_subtype"]',
-  );
-  const divisionSelect = form.querySelector(
-    'select[name="division_document_subtype"]',
-  );
-  const liberationSelect = form.querySelector(
-    'select[name="liberation_document_subtype"]',
-  );
-  const liberationGroupSelect = form.querySelector(
-    'select[name="liberation_group_name"]',
-  );
-  const meetingSubtype = document.getElementById("meeting_subtype");
-  const divisionSubtype = document.getElementById("division_subtype");
-  const liberationSubtype = document.getElementById("liberation_subtype");
-  const divisionOption = document.getElementById("division_option");
-  const liberationOption = document.getElementById("liberation_option");
-  const warning = document.getElementById("division_requirement_warning");
+  const requirements = JSON.parse(form.dataset.requires);
 
-  function requiredTypesForOwner() {
-    if (!ownerSelect.value || ownerSelect.value === "self") return null;
-    return requirements[ownerSelect.value] || [];
-  }
+  if (mode === "division") {
+    const divisionSelect = form.querySelector(
+      'select[name="division_document_subtype"]',
+    );
+    const warning = document.getElementById("division_requirement_warning");
+    const progress = document.getElementById("division_requirement_progress");
+    const uploadedTypes = JSON.parse(form.dataset.uploaded);
 
-  function updateDivisionWarning() {
-    const required = requiredTypesForOwner();
-    const show =
-      divisionRadio.checked &&
-      required !== null &&
-      divisionSelect.value &&
-      !required.includes(divisionSelect.value);
-    if (show) {
-      warning.textContent = form.dataset.notRequiredWarning;
-      warning.className = "flash flash-warning";
-    } else {
-      warning.textContent = "";
-      warning.className = "hidden";
+    function renderRequirementProgress(required) {
+      progress.replaceChildren();
+      if (!required) return;
+      if (!required.length) {
+        progress.textContent = form.dataset.noRequirements;
+        return;
+      }
+
+      const heading = document.createElement("h2");
+      heading.textContent = form.dataset.requirementTitle;
+      const list = document.createElement("ul");
+      for (const type of required) {
+        const option = Array.from(divisionSelect.options).find(
+          (candidate) => candidate.value === type,
+        );
+        const item = document.createElement("li");
+        const uploaded = (uploadedTypes[ownerSelect.value] || []).includes(type);
+        item.textContent = `${option?.dataset.label || type}: ${
+          uploaded
+            ? form.dataset.requirementUploaded
+            : form.dataset.requirementMissing
+        }`;
+        list.append(item);
+      }
+      progress.append(heading, list);
     }
-  }
 
-  function annotateDivisionOptions() {
-    const required = requiredTypesForOwner();
-    divisionSelect
-      .querySelectorAll('option:not([value=""])')
-      .forEach((option) => {
-        if (!option.dataset.label) {
-          option.dataset.label = option.textContent.trim();
-        }
-        const isRequired = required && required.includes(option.value);
-        option.textContent =
-          option.dataset.label +
-          (isRequired ? form.dataset.requiredSuffix : "");
-      });
-    updateDivisionWarning();
-  }
+    function annotateDivisionOptions() {
+      const required = ownerSelect.value
+        ? requirements[ownerSelect.value] || []
+        : null;
+      divisionSelect
+        .querySelectorAll('option:not([value=""])')
+        .forEach((option) => {
+          if (!option.dataset.label) {
+            option.dataset.label = option.textContent.trim();
+          }
+          option.textContent =
+            option.dataset.label +
+            (required?.includes(option.value)
+              ? form.dataset.requiredSuffix
+              : "");
+        });
 
-  function filterMeetingSubtypes(isSelf) {
-    meetingSelect
-      .querySelectorAll('option:not([value=""])')
-      .forEach((option) => {
-        option.style.display =
-          !isSelf || option.value === "motion" || option.value === "other"
-            ? "block"
-            : "none";
-      });
-  }
-
-  function updateDocumentTypeOptions() {
-    const isSelf = ownerSelect.value === "self";
-    divisionOption.style.display = isSelf ? "none" : "block";
-    liberationOption.style.display = isSelf ? "none" : "block";
-    divisionRadio.required = !isSelf;
-    liberationRadio.required = !isSelf;
-    if (isSelf) {
-      divisionRadio.checked = false;
-      liberationRadio.checked = false;
+      const showWarning =
+        required !== null &&
+        divisionSelect.value &&
+        !required.includes(divisionSelect.value);
+      warning.textContent = showWarning
+        ? form.dataset.notRequiredWarning
+        : "";
+      warning.className = showWarning ? "flash flash-warning" : "hidden";
+      renderRequirementProgress(required);
     }
-    filterMeetingSubtypes(isSelf);
+
+    ownerSelect.addEventListener("change", annotateDivisionOptions);
+    divisionSelect.addEventListener("change", annotateDivisionOptions);
     annotateDivisionOptions();
-    toggleDocumentSubtype();
   }
 
-  function toggleDocumentSubtype() {
-    meetingSubtype.style.display = meetingRadio.checked ? "block" : "none";
-    divisionSubtype.style.display = divisionRadio.checked ? "block" : "none";
-    liberationSubtype.style.display = liberationRadio.checked ? "block" : "none";
-    meetingSelect.required = meetingRadio.checked;
-    divisionSelect.required = divisionRadio.checked;
-    liberationSelect.required = liberationRadio.checked;
-    liberationGroupSelect.required = liberationRadio.checked;
-    updateDivisionWarning();
+  if (mode === "meeting") {
+    const meetingSelect = form.querySelector(
+      'select[name="meeting_document_subtype"]',
+    );
+
+    function filterMeetingSubtypes() {
+      const allowedForSelf = ["motion", "other"];
+      meetingSelect
+        .querySelectorAll('option:not([value=""])')
+        .forEach((option) => {
+          option.hidden =
+            ownerSelect.value === "self" &&
+            !allowedForSelf.includes(option.value);
+          if (option.hidden && option.selected) meetingSelect.value = "";
+        });
+    }
+
+    ownerSelect.addEventListener("change", filterMeetingSubtypes);
+    filterMeetingSubtypes();
   }
-
-  ownerSelect.addEventListener("change", updateDocumentTypeOptions);
-  form
-    .querySelectorAll('input[name="document_type"]')
-    .forEach((radio) => radio.addEventListener("change", toggleDocumentSubtype));
-  divisionSelect.addEventListener("change", updateDivisionWarning);
-
-  form.reset();
-  updateDocumentTypeOptions();
 
   const fileInput = document.getElementById("file");
   const fileSizeError = document.getElementById("fileSizeError");

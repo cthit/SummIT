@@ -118,10 +118,13 @@ operation and update callers when moving it.
   the latest meeting without treating an invalid explicit ID as a default.
 - Phase 6 adds a public meeting overview backed by a dedicated repository
   query for meeting and study-period division documents. They become public
-  one day after the required deadline; `motespresidit` and `styrit` can view
-  them earlier and are the only groups allowed to upload minutes.
-- Remaining phases are still planned and should be implemented as separate,
-  reviewable commits.
+  one day after the required deadline. `motespresidit`, `styrit`, and
+  `revisit` can view them earlier and upload minutes.
+- Phase 7 makes the home page a task hub, sends sign-ins back to that hub, and
+  separates meeting, section, and liberation uploads into focused workflows.
+  Section uploads show required and completed documents for the selected
+  group and meeting; successful uploads return to that progress view.
+- Phase 8 remains and should be implemented as a separate, reviewable commit.
 
 ## Request and data flow
 
@@ -161,8 +164,8 @@ The public overview uses a dedicated repository query restricted to meeting
 documents and division documents tied to the selected meeting's study period.
 It does not reuse the personal-document query or admin ZIP-export query, and it
 never includes liberation documents. Files become public one day after the
-meeting deadline; `motespresidit` and `styrit` can view them earlier. Meetings
-require a deadline, and only those admin groups may upload minutes.
+meeting deadline. The target admin groups are `motespresidit`, `styrit`, and
+`revisit`; meetings require a deadline.
 
 ## Database and fresh-launch assumption
 
@@ -204,8 +207,8 @@ migration framework solely to support this restructure.
 - Confirm this target layout and keep the current site behavior unchanged
   during the first extraction.
 - Publication policy is now set: all meeting and study-period division
-  documents are public one day after the required deadline; `motespresidit`
-  and `styrit` can view them earlier and upload minutes.
+  documents are public one day after the required deadline; the three admin
+  groups can view them earlier and upload minutes.
 
 ### Phase 1: Add characterization tests
 
@@ -252,16 +255,38 @@ migration framework solely to support this restructure.
   **Complete:** publication is one day after the required deadline; admins
   bypass it.
 - Include agenda, nominations, reports, motions, minutes, and other meeting
-  documents. Minutes uploads are restricted to `motespresidit` and `styrit`.
+  documents. Minutes uploads are restricted to the three admin groups.
 
-### Phase 7: Workflow usability
+### Phase 7: Redesign user workflows
 
-- Improve navigation, labels, empty states, and upload/admin workflows using
-  the extracted services and shared components.
-- Keep CSS minimal. Change it only when needed for readability, responsive
-  layout, or accessible interaction; a visual redesign is not part of issue #2.
-- Keep issue 20's full motion workflow deferred from the initial launch unless
-  the owner explicitly brings it into scope.
+**Complete:** the current workflows were not treated as the baseline to polish.
+The main page is now organized around user tasks, while public document access
+remains available without requiring login:
+
+| User/task | Target workflow |
+| --- | --- |
+| Public reader | Main page → view meeting documents → latest meeting by default → change meeting to browse older documents → open released documents grouped by relevance. |
+| Section representative | Login → upload section documents → latest meeting by default, with an obvious way to change it → choose a group → see that group's required documents → upload and get a clear result/remaining-work state. |
+| Liberation document submitter | Login → a distinct liberation-document task → choose the eligible committee-year and document type → upload. Keep this out of the ordinary section-document flow. |
+| Meeting admins (`motespresidit`, `styrit`, and `revisit`) | Login → admin workspace for a meeting → manage its deadline and requirements, review/download submissions, and send announcements. Keep these tasks together in the meeting context. |
+
+- Make the home page a task chooser rather than a welcome-only page. Signed-out
+  users can view meeting documents; protected tasks lead through login.
+- Split the current all-purpose upload form into task-specific entry points.
+  Keep the existing document rules and server-side authorization; don't make
+  users understand internal document categories when a task can provide the
+  right context.
+- Keep “submit a motion” explicitly low priority and outside this phase's
+  implementation; do not present an unfinished workflow as a working option.
+- Keep `motespresidit`, `styrit`, and `revisit` consistent as meeting admins,
+  early document viewers, and minutes uploaders. Revisit this policy only if
+  the owner changes it later.
+- The shared admin authorization rule and focused tests include all three
+  groups.
+- Home, public-document browsing, section uploads, liberation uploads, and
+  meeting-admin entry points are covered by focused route/template tests.
+- Keep CSS minimal, but allow structural and visual changes that are needed to
+  make the new workflows clear and accessible.
 
 ### Phase 8: Final maintainability pass
 
@@ -280,8 +305,8 @@ new boundary is covered by focused tests before continuing.
 ## Implementation status
 
 Implementation proceeds one phase at a time, with a separate commit per phase.
-The public overview is in Phase 6; publication and minutes-upload rules are
-recorded above.
+The public overview and workflow redesign are complete in Phases 6 and 7;
+publication and authorization rules are recorded above. Phase 8 remains.
 
 ## Acceptance checks for the restructure
 

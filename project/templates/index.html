@@ -1,4 +1,40 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %}
+{% block content %}
 <h1>{{ t('index.title') }}</h1>
-<h2>{{ t('index.subtitle') }}</h2>
+<p>{{ t('index.subtitle') }}</p>
+
+<ul>
+  <li>
+    <a href="{{ url_for('public.meeting_overview') }}">{{ t('index.view_meetings') }}</a>
+    <p>{{ t('index.view_meetings_description') }}</p>
+  </li>
+  {% if user %}
+    {% if user.groups %}
+    <li>
+      <a href="{{ url_for('documents.document_upload', upload_mode='division') }}">
+        {{ t('index.upload_division') }}
+      </a>
+      <p>{{ t('index.upload_division_description') }}</p>
+    </li>
+    {% endif %}
+    {% if user.alumni %}
+    <li>
+      <a href="{{ url_for('documents.document_upload', upload_mode='liberation') }}">
+        {{ t('index.upload_liberation') }}
+      </a>
+      <p>{{ t('index.upload_liberation_description') }}</p>
+    </li>
+    {% endif %}
+    <li><a href="{{ url_for('documents.doc') }}">{{ t('index.my_uploads') }}</a></li>
+    {% if is_admin %}
+    <li><a href="{{ url_for('meeting_admin.admin') }}">{{ t('index.admin') }}</a></li>
+    <li><a href="{{ url_for('liberation_admin.liberation_admin') }}">{{ t('index.liberation_admin') }}</a></li>
+    {% endif %}
+  {% else %}
+    <li>
+      <a href="{{ url_for('auth.login') }}">{{ t('nav.login') }}</a>
+      <p>{{ t('index.login') }}</p>
+    </li>
+  {% endif %}
+</ul>
 {% endblock %}

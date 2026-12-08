@@ -10,9 +10,9 @@ maintenance and review guide, not an exhaustive API reference.
 ├── project/
 │   ├── __init__.py              Flask application factory and configuration
 │   ├── auth.py                  OAuth login, session setup, and access guards
-│   ├── main.py                  Home, language, and profile routes
+│   ├── main.py                  Task-oriented home, language, and profile routes
 │   ├── public.py                Public meeting overview and document downloads
-│   ├── documents.py             Signed-in document listing and upload routes
+│   ├── documents.py             Signed-in document listing and task-specific uploads
 │   ├── meeting_admin.py         Meeting administration routes
 │   ├── liberation_admin.py      Liberation administration routes
 │   ├── mail.py                  Admin-triggered mail routes
@@ -80,13 +80,20 @@ Templates contain HTML and load browser behavior from external modules in
 
 The public meeting overview uses a dedicated repository query for meeting
 documents and division documents tied to the meeting's study period. Public
-access begins one day after the upload deadline; `motespresidit` and `styrit`
-can access them earlier. Liberation documents are not part of this overview.
+access begins one day after the upload deadline; `motespresidit`, `styrit`, and
+`revisit` can access them earlier. Liberation documents are not part of this
+overview.
 
-The upload path applies browser-side controls in `templates/upload.html` and
-server-side checks in `documents.py`. Server-side checks include owner
+The home page is a task hub. Anonymous users can open public meeting documents;
+signed-in users get direct tasks for section and eligible liberation uploads.
+`/documents/upload` is a task chooser, and separate upload routes show only
+the fields for meeting, division, or liberation documents. Division uploads
+show requirement and submission progress for the selected group and meeting.
+Server-side checks in `documents.py` remain authoritative for owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
-existence, deadline rules, and admin-only minutes uploads.
+existence, deadlines, and admin-only minutes uploads.
+The shared admin guard includes `motespresidit`, `styrit`, and `revisit` for
+admin routes, early document access, and minutes uploads.
 
 ## Persistence model
 

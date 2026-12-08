@@ -132,27 +132,53 @@ def doc():
     )
 
 
-def _render_upload_form(meetings=None, selected_meeting=None):
+def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
     if meetings is None:
-        meetings = fetch_meetings()
-    requires = get_document_requires(selected_meeting.id) if selected_meeting else {}
+        meetings = (
+            []
+            if upload_mode == DocumentType.LIBERATION
+            else fetch_meetings()
+        )
+    requires = (
+        get_document_requires(selected_meeting.id)
+        if upload_mode == DocumentType.DIVISION and selected_meeting
+        else {}
+    )
+    uploaded_types = {}
+    if upload_mode == DocumentType.DIVISION and selected_meeting:
+        uploaded_documents = fetch_documents_for_meeting(
+            selected_meeting.id, g.user["id"], _group_ids(g.user)
+        )
+        division_types = {doc_type.value for doc_type in DivisionDocumentTypes}
+        uploaded_types = {
+            owner_id: [
+                document["type"]
+                for document in documents
+                if document["type"] in division_types
+            ]
+            for owner_id, documents in uploaded_documents.items()
+        }
     deadline_passed = bool(
-        selected_meeting
+        upload_mode != DocumentType.LIBERATION
+        and selected_meeting
         and selected_meeting.deadline
         and datetime.now() > selected_meeting.deadline
     )
-    alumni_by_name = {
-        group.get("name"): group
-        for group in g.user.get("alumni", [])
-        if group.get("name")
-    }
-    liberation_groups = [
-        requirement
-        for requirement in get_liberation_requires()
-        if requirement["group_name"] in alumni_by_name
-    ]
+    liberation_groups = []
+    if upload_mode == DocumentType.LIBERATION:
+        alumni_by_name = {
+            group.get("name")
+            for group in g.user.get("alumni", [])
+            if group.get("name")
+        }
+        liberation_groups = [
+            requirement
+            for requirement in get_liberation_requires()
+            if requirement["group_name"] in alumni_by_name
+        ]
     return render_template(
         "upload.html",
+        upload_mode=upload_mode,
         meetings=meetings,
         selected_meeting=selected_meeting,
         user=g.user,
@@ -160,55 +186,97 @@ def _render_upload_form(meetings=None, selected_meeting=None):
         division_doc_types=DivisionDocumentTypes,
         liberation_doc_types=LiberationDocumentTypes,
         requires=requires,
+        uploaded_types=uploaded_types,
         deadline_passed=deadline_passed,
         liberation_groups=liberation_groups,
+        can_upload_minutes=is_admin(),
     )
 
 
-def _upload_error(message, meetings=None, selected_meeting=None):
+def _upload_error(message, upload_mode, meetings=None, selected_meeting=None):
     flash(message, "error")
-    return _render_upload_form(meetings, selected_meeting)
+    return _render_upload_form(upload_mode, meetings, selected_meeting)
 
 
-@documents.route("/documents/upload", methods=["POST", "GET"])
+@documents.route("/documents/upload")
 @login_required
-def document_upload():
+def upload_choices():
+    return render_template("upload_choices.html", user=g.user)
+
+
+@documents.route("/documents/upload/<upload_mode>", methods=["POST", "GET"])
+@login_required
+def document_upload(upload_mode):
+    try:
+        document_type = DocumentType(upload_mode)
+    except ValueError:
+        abort(404)
+
     if request.method == "GET":
-        meetings = fetch_meetings()
-        selected_id = request.args.get("meeting_id", type=int)
-        selected_meeting = select_meeting(
-            meetings,
-            selected_id,
-            default_latest="meeting_id" not in request.args,
+        meetings = (
+            []
+            if document_type == DocumentType.LIBERATION
+            else fetch_meetings()
         )
-        return _render_upload_form(meetings, selected_meeting)
+        selected_meeting = None
+        if document_type != DocumentType.LIBERATION:
+            selected_id = request.args.get("meeting_id", type=int)
+            selected_meeting = select_meeting(
+                meetings,
+                selected_id,
+                default_latest="meeting_id" not in request.args,
+            )
+        return _render_upload_form(document_type, meetings, selected_meeting)
 
     uploaded_file = request.files.get("file")
     meeting_id = request.form.get("meeting_id", type=int)
-    document_type_str = request.form.get("document_type")
+    if request.form.get("document_type") != upload_mode:
+        abort(400)
+    document_type_str = upload_mode
     owner_id = request.form.get("owner_id")
     document_subtype_str = _form_document_subtype(request.form, document_type_str)
     liberation_group_name = request.form.get("liberation_group_name")
 
-    meetings = fetch_meetings()
+    meetings = (
+        []
+        if document_type == DocumentType.LIBERATION
+        else fetch_meetings()
+    )
     selected_meeting = (
         next((m for m in meetings if m.id == meeting_id), None) if meeting_id else None
     )
 
-    if not uploaded_file:
-        return _upload_error(t("flash.no_file"), meetings, selected_meeting)
+    def upload_error(message, error_meetings=meetings, error_meeting=selected_meeting):
+        return _upload_error(
+            message, document_type, error_meetings, error_meeting
+        )
 
+    def upload_success_redirect():
+        if document_type == DocumentType.LIBERATION:
+            return redirect(url_for("documents.upload_choices"))
+        if document_type == DocumentType.DIVISION:
+            return redirect(
+                url_for(
+                    "documents.document_upload",
+                    upload_mode="division",
+                    meeting_id=selected_meeting.id,
+                )
+            )
+        return redirect(
+            url_for("documents.doc", meeting_id=selected_meeting.id)
+        )
+
+    if not uploaded_file:
+        return upload_error(t("flash.no_file"))
 
     # Meeting is only required for meeting and division documents.
     # Validate that the submitted id refers to a real meeting: a forged or
     # stale id would otherwise crash upload_document further down.
-    if document_type_str != "liberation" and not selected_meeting:
-        return _upload_error(t("flash.invalid_meeting"), meetings)
+    if document_type != DocumentType.LIBERATION and not selected_meeting:
+        return upload_error(t("flash.invalid_meeting"), meetings, None)
 
-    if not owner_id:
-        return _upload_error(
-            t("flash.no_owner"), meetings, selected_meeting
-        )
+    if document_type != DocumentType.LIBERATION and not owner_id:
+        return upload_error(t("flash.no_owner"))
 
     liberation_requirement = None
     if document_type_str == "liberation":
@@ -216,17 +284,8 @@ def document_upload():
             liberation_group_name
         )
         if liberation_requirement is None:
-            return _upload_error(
-                t("flash.liberation_not_member"), meetings, selected_meeting
-            )
+            return upload_error(t("flash.liberation_not_member"))
         owner_id = liberation_requirement["super_group_id"]
-
-    try:
-        document_type = DocumentType(document_type_str)
-    except ValueError:
-        return _upload_error(
-            t("flash.no_type"), meetings, selected_meeting
-        )
 
     # Enforce the upload deadline server-side. Meeting admins may still
     # upload late (e.g. the agenda is finalized after the doc deadline);
@@ -237,32 +296,18 @@ def document_upload():
         and datetime.now() > selected_meeting.deadline
         and not is_admin()
     ):
-        return _upload_error(
-            t("flash.deadline_passed"),
-            meetings,
-            selected_meeting,
-        )
+        return upload_error(t("flash.deadline_passed"))
 
     # Validate that personal (self) uploads are only meeting documents
     if owner_id == "self" and document_type != DocumentType.MEETING:
-        return _upload_error(
-            t("flash.self_meeting_only"),
-            meetings,
-            selected_meeting,
-        )
+        return upload_error(t("flash.self_meeting_only"))
 
     # Validate that personal (self) uploads are only motion or other subtypes
     if owner_id == "self" and document_subtype_str not in ["motion", "other"]:
-        return _upload_error(
-            t("flash.self_motion_only"),
-            meetings,
-            selected_meeting,
-        )
+        return upload_error(t("flash.self_motion_only"))
 
     if not document_subtype_str:
-        return _upload_error(
-            t("flash.no_subtype"), meetings, selected_meeting
-        )
+        return upload_error(t("flash.no_subtype"))
 
     # Validate the subtype against the known types - upload_document inserts
     # the value into the *DocumentTypes tables, so a raw form string would
@@ -275,18 +320,14 @@ def document_upload():
     try:
         document_subtype = subtype_enum(document_subtype_str)
     except ValueError:
-        return _upload_error(
-            t("flash.invalid_subtype"), meetings, selected_meeting
-        )
+        return upload_error(t("flash.invalid_subtype"))
 
     if (
         document_type == DocumentType.MEETING
         and document_subtype == MeetingDocumentTypes.MINUTES
         and not is_admin()
     ):
-        return _upload_error(
-            t("flash.minutes_upload_admin_only"), meetings, selected_meeting
-        )
+        return upload_error(t("flash.minutes_upload_admin_only"))
 
     # Determine the actual owner ID (self or group). A user may only
     # upload on behalf of groups they are actually a member of - the
@@ -300,9 +341,7 @@ def document_upload():
     else:
         allowed_group_ids = {grp.get("id") for grp in g.user.get("groups", [])}
         if owner_id not in allowed_group_ids:
-            return _upload_error(
-                t("flash.not_group_member"), meetings, selected_meeting
-            )
+            return upload_error(t("flash.not_group_member"))
         actual_owner_id = owner_id
         is_group = True
 
@@ -313,7 +352,7 @@ def document_upload():
     extension = Path(uploaded_file.filename or "").suffix.lower()
     expected_signature = ALLOWED_UPLOAD_TYPES.get(extension)
     if expected_signature is None or not data.startswith(expected_signature):
-        return _upload_error(t("flash.pdf_only"), meetings, selected_meeting)
+        return upload_error(t("flash.pdf_only"))
     file_name = secure_filename(uploaded_file.filename) or "document.pdf"
     replacement_id = request.form.get("replace_document_id", type=int)
 
@@ -332,11 +371,7 @@ def document_upload():
                 liberation_group_name,
             )
             if existing_id != replacement_id:
-                return _upload_error(
-                    t("flash.document_replace_denied"),
-                    meetings,
-                    selected_meeting,
-                )
+                return upload_error(t("flash.document_replace_denied"))
             if not replace_document(
                 replacement_id,
                 data,
@@ -345,13 +380,9 @@ def document_upload():
                 allowed_liberation_groups,
                 allowed_liberation_owner_ids,
             ):
-                return _upload_error(
-                    t("flash.document_replace_denied"),
-                    meetings,
-                    selected_meeting,
-                )
+                return upload_error(t("flash.document_replace_denied"))
             flash(t("flash.document_replaced"), "success")
-            return redirect(url_for("documents.doc"))
+            return upload_success_redirect()
 
         upload_document(
             data,
@@ -364,22 +395,20 @@ def document_upload():
             liberation_group_name=liberation_group_name,
         )
     except DuplicateDocumentError:
-        return _upload_error(t("flash.duplicate_file"), meetings, selected_meeting)
+        return upload_error(t("flash.duplicate_file"))
     except UploadLimitError as error:
-        return _upload_error(
+        return upload_error(
             t(
                 "flash.upload_limit",
                 document_type=error.document_type,
                 scope=error.scope,
-            ),
-            meetings,
-            selected_meeting,
+            )
         )
     except ValueError:
         # "Meeting does not exist." from upload_document
-        return _upload_error(t("flash.invalid_meeting"), meetings, selected_meeting)
+        return upload_error(t("flash.invalid_meeting"))
     flash(t("flash.upload_success"), "success")
-    return redirect(url_for("documents.doc"))
+    return upload_success_redirect()
 
 
 @documents.route("/documents/upload/check", methods=["POST"])

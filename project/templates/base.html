@@ -9,41 +9,37 @@
   </head>
 
   <body>
-    <div class="navbar">
-      <a href="{{ url_for('main.index') }}">
-        {{ t('nav.home') }}
-      </a>
-      <a href="{{ url_for('public.meeting_overview') }}">
-        {{ t('nav.meetings') }}
-      </a>
-      {% if g.user %}
+    <header class="site-header">
+      <a class="site-brand" href="{{ url_for('main.index') }}">Home</a>
+      <nav class="primary-nav" aria-label="{{ t('nav.primary') }}">
+        <a href="{{ url_for('public.meeting_overview') }}">
+          {{ t('nav.meetings') }}
+        </a>
+        {% if g.user %}
         <a href="{{ url_for('documents.doc') }}">
           {{ t('nav.documents') }}
         </a>
-        {% if session.get('admin') %}
-        <a href="{{ url_for('meeting_admin.admin') }}">
-          {{ t('nav.meeting_admin') }}
-        </a>
-        <a href="{{ url_for('liberation_admin.liberation_admin') }}">
-          {{ t('nav.liberation_admin') }}
-        </a>
         {% endif %}
+      </nav>
+      <div class="header-actions">
+        {% if g.user %}
         <a href="{{ url_for('main.profile') }}">
           {{ t('nav.profile') }}
         </a>
         <a href="{{ url_for('auth.logout') }}">
           {{ t('nav.logout') }}
         </a>
-      {% else %}
+        {% else %}
         <a href="{{ url_for('auth.login') }}">
           {{ t('nav.login') }}
         </a>
-      {% endif %}
-      <span class="lang-switch">
-        <a href="{{ url_for('main.set_language', lang_code='en') }}">EN</a>
-        <a href="{{ url_for('main.set_language', lang_code='sv') }}">SV</a>
-      </span>
-    </div>
+        {% endif %}
+        <span class="lang-switch">
+          <a href="{{ url_for('main.set_language', lang_code='en') }}">EN</a>
+          <a href="{{ url_for('main.set_language', lang_code='sv') }}">SV</a>
+        </span>
+      </div>
+    </header>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="flashes">

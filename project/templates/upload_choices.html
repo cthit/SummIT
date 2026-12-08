@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('upload.choose_task') }}</h1>
+<ul>
+  {% if user.groups %}
+  <li>
+    <a href="{{ url_for('documents.document_upload', upload_mode='division') }}">
+      {{ t('index.upload_division') }}
+    </a>
+    <p>{{ t('index.upload_division_description') }}</p>
+  </li>
+  {% endif %}
+  <li>
+    <a href="{{ url_for('documents.document_upload', upload_mode='meeting') }}">
+      {{ t('upload.meeting_title') }}
+    </a>
+    <p>{{ t('upload.meeting_description') }}</p>
+  </li>
+  {% if user.alumni %}
+  <li>
+    <a href="{{ url_for('documents.document_upload', upload_mode='liberation') }}">
+      {{ t('index.upload_liberation') }}
+    </a>
+    <p>{{ t('index.upload_liberation_description') }}</p>
+  </li>
+  {% endif %}
+</ul>
+<p><a href="{{ url_for('main.index') }}">{{ t('admin.cancel') }}</a></p>
+{% endblock %}

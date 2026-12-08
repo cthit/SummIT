@@ -13,7 +13,7 @@ import project.documents as documents_module
 import project.meeting_admin as meeting_admin_module
 import project.public as public_module
 from project.documents import documents as documents_blueprint
-from project.domain.documents import DuplicateDocumentError
+from project.domain.documents import DocumentType, DuplicateDocumentError
 from project.domain.meetings import LP, Meeting, StudyPeriod
 from project.i18n import t
 from project.liberation_admin import bp as liberation_admin_blueprint
@@ -64,6 +64,7 @@ def _set_admin_user(client, group_name="motespresidit"):
             ],
             "alumni": [],
         }
+        session["admin"] = group_name in {"motespresidit", "styrit", "revisit"}
 
 
 @pytest.fixture
@@ -78,6 +79,9 @@ def meeting():
 def _mock_upload_form_dependencies(monkeypatch):
     monkeypatch.setattr(documents_module, "get_document_requires", lambda meeting_id: {})
     monkeypatch.setattr(documents_module, "get_liberation_requires", lambda: [])
+    monkeypatch.setattr(
+        documents_module, "fetch_documents_for_meeting", lambda *args: {}
+    )
 
 
 def _valid_upload_data(**fields):
@@ -174,10 +178,246 @@ def test_upload_page_defaults_to_the_latest_meeting(client, meeting, monkeypatch
         documents_module, "fetch_meetings", lambda: [meeting, latest]
     )
 
-    response = client.get("/documents/upload")
+    response = client.get("/documents/upload/division")
 
     assert response.status_code == 200
     assert b'name="meeting_id" value="8"' in response.data
+
+
+def test_upload_page_only_shows_the_selected_document_workflow(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.get("/documents/upload/division")
+
+    assert response.status_code == 200
+    assert b'value="division"' in response.data
+    assert b"division_document_subtype" in response.data
+    assert b"meeting_document_subtype" not in response.data
+    assert b"liberation_group_name" not in response.data
+
+
+def test_division_upload_page_shows_required_and_submitted_documents(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "get_document_requires",
+        lambda meeting_id: {"committee-1": ["budget", "verksamhetsplan"]},
+    )
+    fetched = []
+
+    def fetch_uploaded(meeting_id, user_id, group_ids):
+        fetched.append((meeting_id, user_id, group_ids))
+        return {"committee-1": [{"id": 41, "name": "budget.pdf", "type": "budget"}]}
+
+    monkeypatch.setattr(
+        documents_module, "fetch_documents_for_meeting", fetch_uploaded
+    )
+
+    response = client.get("/documents/upload/division")
+
+    assert response.status_code == 200
+    assert fetched == [(7, "member-1", ["committee-1"])]
+    assert b"data-requirement-title=" in response.data
+    assert b"data-uploaded=" in response.data
+    assert b"verksamhetsplan" in response.data
+
+
+def test_liberation_upload_does_not_require_a_meeting(
+    client, monkeypatch
+):
+    with client.session_transaction() as session:
+        user = session["user"]
+        user["alumni"] = [{"name": "digit25"}]
+        session["user"] = user
+    monkeypatch.setattr(
+        documents_module,
+        "fetch_meetings",
+        lambda: pytest.fail("Liberation uploads are not tied to meetings"),
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "get_liberation_requires",
+        lambda: [
+            {
+                "group_name": "digit25",
+                "group_pretty_name": "digIT 25",
+                "super_group_id": "committee-1",
+            }
+        ],
+    )
+
+    response = client.get("/documents/upload/liberation")
+
+    assert response.status_code == 200
+    assert b"digIT 25" in response.data
+    assert b"meetingSelect" not in response.data
+    assert b'name="owner_id"' not in response.data
+
+
+def test_liberation_upload_uses_the_eligible_group_without_an_owner_field(
+    client, monkeypatch
+):
+    with client.session_transaction() as session:
+        user = session["user"]
+        user["alumni"] = [{"name": "digit25"}]
+        session["user"] = user
+    monkeypatch.setattr(
+        documents_module,
+        "fetch_meetings",
+        lambda: pytest.fail("Liberation uploads are not tied to meetings"),
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "get_liberation_requires",
+        lambda: [
+            {
+                "group_name": "digit25",
+                "group_pretty_name": "digIT 25",
+                "super_group_id": "committee-1",
+            }
+        ],
+    )
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/documents/upload/liberation",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 test document"), "document.pdf"),
+            "document_type": "liberation",
+            "liberation_group_name": "digit25",
+            "liberation_document_subtype": "verksamhetsberattelse",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/documents/upload")
+    args, _ = uploads[0]
+    assert args[2]._id == "committee-1"
+    assert args[3] is None
+    assert args[4].value == "liberation"
+
+
+def test_upload_mode_cannot_be_changed_in_the_submitted_form(
+    client, meeting, monkeypatch
+):
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+
+    response = client.post(
+        "/documents/upload/division",
+        data=_valid_upload_data(document_type="meeting"),
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 400
+
+
+def test_division_upload_returns_to_progress_for_the_selected_meeting(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    uploads = []
+    monkeypatch.setattr(
+        documents_module,
+        "upload_document",
+        lambda *args, **kwargs: uploads.append(args),
+    )
+
+    response = client.post(
+        "/documents/upload/division",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 section report"), "report.pdf"),
+            "meeting_id": "7",
+            "owner_id": "committee-1",
+            "document_type": "division",
+            "division_document_subtype": "budget",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith(
+        "/documents/upload/division?meeting_id=7"
+    )
+    assert uploads[0][4] == DocumentType.DIVISION
+
+
+def test_upload_choices_separate_document_tasks(client):
+    response = client.get("/documents/upload")
+
+    assert response.status_code == 200
+    assert b"/documents/upload/division" in response.data
+    assert b"/documents/upload/meeting" in response.data
+
+
+def test_homepage_is_a_task_hub_for_signed_in_users(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"View meeting documents" in response.data
+    assert b"Submit section documents" in response.data
+    assert b"View my uploads" in response.data
+    assert b"Submit a motion" not in response.data
+
+
+def test_homepage_shows_administration_for_all_three_admin_groups(client):
+    for group in ("motespresidit", "styrit", "revisit"):
+        _set_admin_user(client, group)
+        response = client.get("/")
+        assert response.status_code == 200
+        assert b"Meeting administration" in response.data
+
+
+def test_anonymous_homepage_links_to_public_documents_and_login(client):
+    with client.session_transaction() as session:
+        session.clear()
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"View meeting documents" in response.data
+    assert b"Login" in response.data
+    assert b"Submit section documents" not in response.data
+
+
+def test_login_returns_authenticated_users_to_the_task_hub(client):
+    response = client.get("/login")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_upload_conflict_check_route_is_not_captured_as_an_upload_mode(
+    client, monkeypatch
+):
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: None
+    )
+
+    response = client.post(
+        "/documents/upload/check",
+        data={
+            "document_type": "meeting",
+            "meeting_document_subtype": "motion",
+            "owner_id": "committee-1",
+            "meeting_id": "7",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json == {"conflict": False, "document_id": None}
 
 
 def test_meeting_admin_defaults_to_the_latest_meeting(client, meeting, monkeypatch):
@@ -306,11 +546,12 @@ def test_public_meeting_without_deadline_keeps_documents_private(
     assert b"Documents are not public because this meeting has no deadline." in response.data
 
 
+@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit", "revisit"])
 def test_admin_can_view_documents_before_the_release_time(
-    client, meeting, monkeypatch
+    client, meeting, monkeypatch, admin_group
 ):
     meeting = replace(meeting, deadline=datetime.now() + timedelta(days=1))
-    _set_admin_user(client, "styrit")
+    _set_admin_user(client, admin_group)
     monkeypatch.setattr(public_module, "fetch_meetings", lambda: [meeting])
     fetched = []
 
@@ -335,6 +576,18 @@ def test_admin_can_view_documents_before_the_release_time(
     assert response.status_code == 200
     assert fetched == [True]
     assert b"minutes.pdf" in response.data
+
+
+@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit", "revisit"])
+def test_all_admin_groups_can_open_meeting_admin(
+    client, monkeypatch, admin_group
+):
+    _set_admin_user(client, admin_group)
+    monkeypatch.setattr(meeting_admin_module, "fetch_meetings", lambda: [])
+
+    response = client.get("/admin")
+
+    assert response.status_code == 200
 
 
 def test_public_document_download_respects_repository_visibility(
@@ -389,7 +642,7 @@ def test_upload_rejects_an_owner_outside_the_users_groups(
     monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(owner_id="another-committee"),
         content_type="multipart/form-data",
     )
@@ -407,17 +660,17 @@ def test_non_admin_cannot_upload_minutes(client, meeting, monkeypatch):
     )
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(meeting_document_subtype="minutes"),
         content_type="multipart/form-data",
     )
 
     assert response.status_code == 200
-    assert b"Only motespresidit and styrit may upload meeting minutes." in response.data
+    assert b"Only motespresidit, styrit, and revisit may upload meeting minutes." in response.data
 
 
-@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit"])
-def test_both_meeting_admin_groups_can_upload_minutes(
+@pytest.mark.parametrize("admin_group", ["motespresidit", "styrit", "revisit"])
+def test_all_meeting_admin_groups_can_upload_minutes(
     client, meeting, monkeypatch, admin_group
 ):
     _mock_upload_form_dependencies(monkeypatch)
@@ -431,7 +684,7 @@ def test_both_meeting_admin_groups_can_upload_minutes(
     )
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(
             owner_id="admin-group", meeting_document_subtype="minutes"
         ),
@@ -452,7 +705,7 @@ def test_upload_rejects_a_forged_meeting_id(client, meeting, monkeypatch):
     monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(meeting_id="999"),
         content_type="multipart/form-data",
     )
@@ -475,7 +728,7 @@ def test_upload_enforces_deadline_on_the_server_for_non_admins(
     monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(),
         content_type="multipart/form-data",
     )
@@ -497,7 +750,7 @@ def test_duplicate_upload_is_reported_without_succeeding(
     monkeypatch.setattr(documents_module, "upload_document", duplicate_upload)
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(),
         content_type="multipart/form-data",
     )
@@ -522,7 +775,7 @@ def test_upload_cannot_replace_a_different_existing_document(
     monkeypatch.setattr(documents_module, "replace_document", unexpected_replace)
 
     response = client.post(
-        "/documents/upload",
+        "/documents/upload/meeting",
         data=_valid_upload_data(replace_document_id="99"),
         content_type="multipart/form-data",
     )

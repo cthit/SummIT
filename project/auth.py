@@ -65,7 +65,9 @@ def login_required(f):
 def is_admin():
     user = session.get("user", {})
     user_groups = [group.get("name", "") for group in user.get("groups", [])]
-    return any(group in user_groups for group in ["motespresidit", "styrit"])
+    return any(
+        group in user_groups for group in ("motespresidit", "styrit", "revisit")
+    )
 
 
 def login_as_admin_required(f):
@@ -82,7 +84,7 @@ def login_as_admin_required(f):
 @auth.route("/login")
 def login():
     if session.get("authenticated"):
-        return redirect(url_for("main.profile"))
+        return redirect(url_for("main.index"))
     return render_template("login.html")
 
 
@@ -210,7 +212,11 @@ def callback():
                         else (
                             "styrIT"
                             if args == "styrit"
-                            else ("digIT" if args == "digit" else args.upper())
+                            else (
+                                "revisIT"
+                                if args == "revisit"
+                                else ("digIT" if args == "digit" else args.upper())
+                            )
                         )
                     ),
                     "post": "Member",
@@ -238,7 +244,7 @@ def callback():
     session["authenticated"] = True
     session["admin"] = is_admin()
 
-    return redirect(url_for("main.profile"))
+    return redirect(url_for("main.index"))
 
 
 def clear_auth_session():

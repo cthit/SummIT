@@ -10,7 +10,7 @@ from flask import (
     url_for,
 )
 
-from .auth import devmode_active, login_required
+from .auth import devmode_active, is_admin, login_required
 from .mail_example import example_simple_mail
 from .i18n import LANGUAGES, t
 
@@ -19,7 +19,11 @@ main = Blueprint("main", __name__)
 
 @main.route("/")
 def index():
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        user=session.get("user") if session.get("authenticated") else None,
+        is_admin=is_admin(),
+    )
 
 
 @main.route("/lang/<lang_code>")

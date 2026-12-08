@@ -13,7 +13,8 @@ LANGUAGES = ("en", "sv")
 TRANSLATIONS = {
     # Navigation
     "nav.home": {"en": "Home", "sv": "Hem"},
-    "nav.documents": {"en": "Documents", "sv": "Dokument"},
+    "nav.primary": {"en": "Main navigation", "sv": "Huvudmeny"},
+    "nav.documents": {"en": "My uploads", "sv": "Mina uppladdningar"},
     "nav.meeting_admin": {"en": "Meeting Admin", "sv": "Mötesadmin"},
     "nav.liberation_admin": {"en": "Liberation Admin", "sv": "Ansvarsfrihetsadmin"},
     "nav.meetings": {"en": "Meeting Documents", "sv": "Möteshandlingar"},
@@ -21,10 +22,47 @@ TRANSLATIONS = {
     "nav.login": {"en": "Login", "sv": "Logga in"},
     "nav.logout": {"en": "Logout", "sv": "Logga ut"},
     # Index
-    "index.title": {"en": "Welcome to SummIT", "sv": "Välkommen till SummIT"},
+    "index.title": {"en": "SummIT", "sv": "SummIT"},
     "index.subtitle": {
-        "en": "Easy handling of meeting related things and stuff.",
-        "sv": "Enkel hantering av mötesrelaterade saker och ting.",
+        "en": "What would you like to do?",
+        "sv": "Vad vill du göra?",
+    },
+    "index.view_meetings": {
+        "en": "View meeting documents",
+        "sv": "Visa möteshandlingar",
+    },
+    "index.view_meetings_description": {
+        "en": "Read documents for the latest meeting or browse previous meetings.",
+        "sv": "Läs handlingar för det senaste mötet eller bläddra bland tidigare möten.",
+    },
+    "index.upload_division": {
+        "en": "Submit section documents",
+        "sv": "Lämna in sektionsdokument",
+    },
+    "index.upload_division_description": {
+        "en": "Upload reports and plans for a section and meeting.",
+        "sv": "Ladda upp rapporter och planer för en sektion och ett möte.",
+    },
+    "index.upload_liberation": {
+        "en": "Submit liberation documents",
+        "sv": "Lämna in ansvarsfrihetsdokument",
+    },
+    "index.upload_liberation_description": {
+        "en": "Submit documents for a committee year you belong to.",
+        "sv": "Lämna in dokument för ett kommittéår du tillhör.",
+    },
+    "index.my_uploads": {
+        "en": "View my uploads",
+        "sv": "Visa mina uppladdningar",
+    },
+    "index.admin": {"en": "Meeting administration", "sv": "Mötesadministration"},
+    "index.liberation_admin": {
+        "en": "Liberation administration",
+        "sv": "Ansvarsfrihetsadministration",
+    },
+    "index.login": {
+        "en": "Log in to submit documents or access administration.",
+        "sv": "Logga in för att lämna in dokument eller komma åt administrationen.",
     },
     # Public meeting overview
     "public.title": {"en": "Meeting Documents", "sv": "Möteshandlingar"},
@@ -145,12 +183,15 @@ TRANSLATIONS = {
         "sv": "Skicka ansvarsfrihetspåminnelser till grupper med saknade dokument?",
     },
     # Documents page
-    "doc.title": {"en": "Documents", "sv": "Dokument"},
+    "doc.title": {"en": "My uploads", "sv": "Mina uppladdningar"},
     "doc.upload_prompt": {
-        "en": "Need to upload a document?",
-        "sv": "Behöver du ladda upp ett dokument?",
+        "en": "Need to submit a document?",
+        "sv": "Behöver du lämna in ett dokument?",
     },
-    "doc.click_here": {"en": "Click here", "sv": "Klicka här"},
+    "doc.click_here": {
+        "en": "Choose an upload task",
+        "sv": "Välj uppladdningstyp",
+    },
     "doc.selected_meeting": {"en": "Selected Meeting:", "sv": "Valt möte:"},
     "doc.deadline": {"en": "Upload deadline:", "sv": "Uppladdningsdeadline:"},
     "doc.my_documents": {"en": "My Documents", "sv": "Mina dokument"},
@@ -165,6 +206,52 @@ TRANSLATIONS = {
     },
     # Upload page
     "upload.title": {"en": "Upload File", "sv": "Ladda upp fil"},
+    "upload.choose_task": {
+        "en": "What do you need to submit?",
+        "sv": "Vad behöver du lämna in?",
+    },
+    "upload.all_tasks": {
+        "en": "Choose another upload task",
+        "sv": "Välj en annan uppladdningstyp",
+    },
+    "upload.division_title": {
+        "en": "Submit section documents",
+        "sv": "Lämna in sektionsdokument",
+    },
+    "upload.meeting_title": {
+        "en": "Upload meeting documents",
+        "sv": "Ladda upp möteshandlingar",
+    },
+    "upload.meeting_description": {
+        "en": "Upload a meeting document on behalf of yourself or a group.",
+        "sv": "Ladda upp en möteshandling för dig själv eller en grupp.",
+    },
+    "upload.liberation_title": {
+        "en": "Submit liberation documents",
+        "sv": "Lämna in ansvarsfrihetsdokument",
+    },
+    "upload.choose_meeting": {
+        "en": "Choose a meeting above to continue.",
+        "sv": "Välj ett möte ovan för att fortsätta.",
+    },
+    "upload.no_section_groups": {
+        "en": "You are not a member of a section that can submit these documents.",
+        "sv": "Du är inte medlem i någon sektion som kan lämna in dessa dokument.",
+    },
+    "upload.no_liberation_requirements": {
+        "en": "There are no required liberation documents available for your groups.",
+        "sv": "Det finns inga ansvarsfrihetsdokument att lämna in för dina grupper.",
+    },
+    "upload.requirement_title": {
+        "en": "Required for this group",
+        "sv": "Krävs för den här sektionen",
+    },
+    "upload.requirement_uploaded": {"en": "Submitted", "sv": "Inlämnad"},
+    "upload.requirement_missing": {"en": "Not yet submitted", "sv": "Inte inlämnad"},
+    "upload.no_requirements": {
+        "en": "No documents are required for this group and meeting.",
+        "sv": "Inga dokument krävs från den här sektionen för mötet.",
+    },
     "upload.as": {"en": "Upload as:", "sv": "Ladda upp som:"},
     "upload.select_owner": {"en": "Select owner...", "sv": "Välj ägare..."},
     "upload.myself": {"en": "Myself", "sv": "Jag själv"},
@@ -226,8 +313,8 @@ TRANSLATIONS = {
         "sv": "En uppladdningsdeadline krävs.",
     },
     "flash.minutes_upload_admin_only": {
-        "en": "Only motespresidit and styrit may upload meeting minutes.",
-        "sv": "Endast motespresidit och styrit får ladda upp mötesprotokoll.",
+        "en": "Only motespresidit, styrit, and revisit may upload meeting minutes.",
+        "sv": "Endast mötespresidiet, styrit och revisIT får ladda upp mötesprotokoll.",
     },
     "flash.deadline_after_meeting": {
         "en": "Deadline must be on or before the meeting date.",
