@@ -1,18 +1,22 @@
 # Issue verification
 
-**Branch reviewed:** `dev`
-**Compared with:** `main`  
-**Review date:** 2026-11-10
+**Branch reviewed:** `issue_2`
+**Compared with:** `origin/main`
+**Review date:** 2026-12-08
 
 | Issue | Status | Implementation status | Evidence and conclusion |
 | --- | --- | --- | --- |
+| [#29](https://github.com/cthit/SummIT/issues/29) Add section meeting protocol | Open | Not implemented | No section-meeting minutes subtype or post-meeting protocol workflow is present; the meeting document type enum has no protocol type. |
+| [#28](https://github.com/cthit/SummIT/issues/28) Option to upload nominations and agenda | Open | Implemented in code | `NOMINERINGAR` and `DAGORDNING` are valid meeting-document subtypes and are rendered in the upload form. |
+| [#26](https://github.com/cthit/SummIT/issues/26) Cannot upload liberation documents without a meeting | Open | Implemented in code | Liberation uploads do not require a selected meeting and are stored without a meeting ID. |
+| [#24](https://github.com/cthit/SummIT/issues/24) Plan workflow for database migrations | Open | Not implemented | The project uses direct SQL against the seed schema and has no migration tool or documented migration workflow. |
 | [#18](https://github.com/cthit/SummIT/issues/18) Control who can upload what from admin GUI | Open | Partial | Admins can configure division-document requirements in the meeting administration UI, and the upload UI restricts personal uploads. The UI still allows a group to select non-required division types, so the complete “depending on group and requirements” behavior is not demonstrated. |
-| [#22](https://github.com/cthit/SummIT/issues/22) Auto select latest meeting | Open | Not implemented | Document and upload pages require an explicit meeting selection; no automatic latest-meeting selection or “change meeting” flow is present. |
+| [#22](https://github.com/cthit/SummIT/issues/22) Auto select latest meeting | Open | Implemented in code | Document and upload pages select the latest meeting by default when no `meeting_id` is supplied; tests cover both defaults. |
 | [#21](https://github.com/cthit/SummIT/issues/21) Meeting announcement should go to all committees | Open | Partial | The announcement route sends only to groups returned by `get_document_requires(meeting_id)`, so whitelisted groups without requirements are still excluded. |
 | [#20](https://github.com/cthit/SummIT/issues/20) Motion handling | Open | Partial | Motion is supported as an upload subtype and the database has motion document support, but the requested review workflow, visibility rules, mail notification, and deadline lock are not implemented. |
 | [#19](https://github.com/cthit/SummIT/issues/19) Limit upload amounts for certain documents | **Closed** | Implemented in code | Budget and verksamhetsplan are limited to one per committee/year; quarterly reports to one per committee/LP; liberation documents to one per committee-year/type with exact alumni-group authorization. |
 | [#17](https://github.com/cthit/SummIT/issues/17) Weird error when uploading a file too large | **Closed** | Implemented in code | Oversized files are rejected in the browser before submission, while the translated `RequestEntityTooLarge` handler remains as the server-side fallback. |
-| [#16](https://github.com/cthit/SummIT/issues/16) Overwrite duplicate files | Open | Not implemented | Duplicate content is detected and rejected with a user-facing message. No overwrite path is present. |
+| [#16](https://github.com/cthit/SummIT/issues/16) Overwrite duplicate files | Open | Implemented in code | When a document already occupies the same owner/meeting/type slot, the upload flow asks for confirmation and replaces its file while preserving its category metadata. |
 | [#15](https://github.com/cthit/SummIT/issues/15) Download only relevant liberation documents | Open | Not resolved | The admin download query selects liberation documents for all whitelisted groups, rather than filtering them by the configured yearly liberation requirements. |
 | [#14](https://github.com/cthit/SummIT/issues/14) Edit mail configs from admin view | Open | Not implemented | Mail templates are loaded from `project/mail_config/`; no admin route or editor for changing them is present. |
 | [#13](https://github.com/cthit/SummIT/issues/13) Limit file type for uploads | **Closed** | Implemented in code | Uploads require a `.pdf` extension and `%PDF-` signature in the server-side route; the form also advertises PDF-only input. |

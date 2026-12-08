@@ -485,9 +485,19 @@ def test_motespres_division_form_excludes_societies_and_unrequired_groups(
         lambda: [
             ("committee-1", "committee", "Committee 1"),
             ("committee-2", "committee", "Committee 2"),
+            ("committee-3", "committee", "Committee 3"),
         ],
     )
     monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    fetched = []
+
+    def fetch_documents(meeting_id, user_id, group_ids):
+        fetched.append((meeting_id, user_id, group_ids))
+        return {"committee-2": [{"type": "budget"}]}
+
+    monkeypatch.setattr(
+        documents_module, "fetch_documents_for_meeting", fetch_documents
+    )
 
     response = client.get("/documents/upload/division")
 
@@ -495,6 +505,10 @@ def test_motespres_division_form_excludes_societies_and_unrequired_groups(
     assert b'value="committee-1"' in response.data
     assert b'value="committee-2"' in response.data
     assert b'value="society-8bit"' not in response.data
+    assert b'value="committee-3"' not in response.data
+    assert fetched == [
+        (7, "admin-1", ["committee-1", "committee-2"])
+    ]
 
 
 @pytest.mark.parametrize(
@@ -1469,6 +1483,92 @@ def test_upload_cannot_replace_a_different_existing_document(
 
     assert response.status_code == 200
     assert b"Document not found, or you do not have permission" in response.data
+
+
+def test_motespres_can_replace_a_required_division_group_document(
+    client, meeting, monkeypatch
+):
+    _mock_upload_form_dependencies(monkeypatch)
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module,
+        "get_document_requires",
+        lambda meeting_id: {"committee-2": ["budget"]},
+    )
+    monkeypatch.setattr(
+        documents_module,
+        "get_groups",
+        lambda: [("committee-2", "committee", "Committee 2")],
+    )
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: 42
+    )
+    replacements = []
+    monkeypatch.setattr(
+        documents_module,
+        "replace_document",
+        lambda *args: replacements.append(args) or True,
+    )
+
+    response = client.post(
+        "/documents/upload/division",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 replacement"), "replacement.pdf"),
+            "meeting_id": "7",
+            "owner_id": "committee-2",
+            "document_type": "division",
+            "division_document_subtype": "budget",
+            "replace_document_id": "42",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert replacements[0][3] == ["admin-1", "admin-group", "committee-2"]
+
+
+def test_motespres_can_replace_a_configured_liberation_group_document(
+    client, monkeypatch
+):
+    _set_admin_user(client, "motespresidit")
+    monkeypatch.setattr(
+        documents_module,
+        "get_liberation_requires",
+        lambda: [
+            {
+                "group_name": "digit25",
+                "group_pretty_name": "digIT 25",
+                "super_group_id": "committee-2",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: 42
+    )
+    replacements = []
+    monkeypatch.setattr(
+        documents_module,
+        "replace_document",
+        lambda *args: replacements.append(args) or True,
+    )
+
+    response = client.post(
+        "/documents/upload/liberation",
+        data={
+            "file": (BytesIO(b"%PDF-1.7 replacement"), "replacement.pdf"),
+            "document_type": "liberation",
+            "liberation_group_name": "digit25",
+            "liberation_document_subtype": "verksamhetsberattelse",
+            "replace_document_id": "42",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 302
+    assert replacements[0][3] == ["admin-1", "admin-group", "committee-2"]
+    assert replacements[0][4] == ["digit25"]
+    assert replacements[0][5] == ["committee-2"]
 
 
 def test_download_scopes_lookup_to_the_signed_in_users_owners(

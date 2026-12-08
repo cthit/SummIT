@@ -245,7 +245,9 @@ def _render_upload_form(upload_mode, meetings=None, selected_meeting=None):
     uploaded_types = {}
     if upload_mode == DocumentType.DIVISION and selected_meeting:
         uploaded_documents = fetch_documents_for_meeting(
-            selected_meeting.id, g.user["id"], _group_ids(g.user)
+            selected_meeting.id,
+            g.user["id"],
+            [group["id"] for group in owner_groups],
         )
         division_types = {doc_type.value for doc_type in DivisionDocumentTypes}
         uploaded_types = {
@@ -544,6 +546,13 @@ def document_upload(upload_mode):
             )
             if existing_id != replacement_id:
                 return upload_error(t("flash.document_replace_denied"))
+            if actual_owner_id not in allowed_owner_ids:
+                allowed_owner_ids.append(actual_owner_id)
+            if document_type == DocumentType.LIBERATION:
+                if liberation_group_name not in allowed_liberation_groups:
+                    allowed_liberation_groups.append(liberation_group_name)
+                if actual_owner_id not in allowed_liberation_owner_ids:
+                    allowed_liberation_owner_ids.append(actual_owner_id)
             if not replace_document(
                 replacement_id,
                 data,
