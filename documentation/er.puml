@@ -59,6 +59,7 @@ entity "Division Document Type" as DivisionDocType {
 entity "Liberation Document" as LiberationDoc {
     document_id : INTEGER <<key, FK>>
     type_id : INTEGER <<FK>>
+    group_name : TEXT
 }
 
 entity "Liberation Document Type" as LiberationDocType {

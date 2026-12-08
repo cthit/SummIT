@@ -1,3 +1,14 @@
+"""To grant a permission, add it to ``authenticated`` for everyone signed in,
+or to the group's set in ``POLICY``. Use the group's lowercase name.
+
+To add a group not listed yet, create a new entry under ``groups``. For
+example, to let ``sexit`` upload after the deadline, add::
+
+    "sexit": frozenset({"uploads:deadline_override"}),
+
+For a new meeting upload type, follow the instructions in documents.py
+"""
+
 POLICY = {
     "authenticated": frozenset(
         {

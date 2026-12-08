@@ -52,6 +52,12 @@ documents = Blueprint("documents", __name__)
 
 ALLOWED_UPLOAD_TYPES = {".pdf": b"%PDF-"}
 
+# To add a type, add it to MeetingDocumentTypes in project/domain/documents.py,
+# then add its permission and owner rules here. Values are (permission, owner
+# groups, permission-denied message, owner-denied message); None for owner
+# groups means any owner is allowed. Add it to the self-upload allowlist below
+# if users may upload it as themselves. The database type is created on upload.
+# This table drives the upload form and server checks.
 MEETING_UPLOAD_POLICIES = {
     MeetingDocumentTypes.MOTION: ("upload:meeting:motion", None, None, None),
     MeetingDocumentTypes.PROPOSITION: (
