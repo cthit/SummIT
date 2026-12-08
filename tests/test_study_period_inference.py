@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from project.data_handler import LP, infer_study_period_from_date
+from project.domain.meetings import LP, infer_study_period_from_date
 
 
 @pytest.mark.parametrize(

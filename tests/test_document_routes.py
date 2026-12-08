@@ -8,7 +8,8 @@ from flask import Flask
 
 from project.auth import auth as auth_blueprint
 from project import main as main_module
-from project.data_handler import DuplicateDocumentError, LP, Meeting, StudyPeriod
+from project.data_handler import DuplicateDocumentError
+from project.domain.meetings import LP, Meeting, StudyPeriod
 from project.i18n import t
 
 

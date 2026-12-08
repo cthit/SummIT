@@ -2,10 +2,24 @@ from project.database import get_db
 import datetime
 import logging
 import psycopg2
-from enum import IntEnum, StrEnum
-from dataclasses import dataclass
 from pathlib import Path
 import hashlib
+
+from .domain.documents import (
+    Document,
+    DocumentOwner,
+    DocumentType,
+    DivisionDocumentTypes,
+    LiberationDocumentTypes,
+    MeetingDocumentTypes,
+    YEAR_SCOPED_DIVISION_TYPES,
+)
+from .domain.meetings import (
+    LP,
+    Meeting,
+    StudyPeriod,
+    infer_study_period_from_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,107 +38,6 @@ class UploadLimitError(ValueError):
         self.scope = scope
         self.document_id = document_id
         super().__init__(document_type, scope)
-
-
-class LP(IntEnum):
-    LP1 = 1
-    LP2 = 2
-    LP3 = 3
-    LP4 = 4
-    SUMMER = 5
-
-
-def infer_study_period_from_date(meeting_date: datetime.date) -> tuple[int, "LP"]:
-    """Map a date to (study_year, lp).
-
-    study_year is the calendar year in which the study period STARTS, so
-    early-January dates belong to the previous year's LP2. This keeps a
-    December and a January meeting on the same StudyPeriod row, which
-    division documents hang off.
-
-    Boundaries are approximations of the Chalmers academic calendar
-    (real dates shift a few days per year):
-    LP1 Sep-Oct, LP2 Nov-Jan 15, LP3 Jan 16-Mar, LP4 Apr-Jun 15,
-    SUMMER Jun 16-Aug.
-    """
-    m, d = meeting_date.month, meeting_date.day
-    if m in (9, 10):
-        return meeting_date.year, LP.LP1
-    if m in (11, 12):
-        return meeting_date.year, LP.LP2
-    if m == 1:
-        if d <= 15:
-            return meeting_date.year - 1, LP.LP2
-        return meeting_date.year, LP.LP3
-    if m in (2, 3):
-        return meeting_date.year, LP.LP3
-    if m in (4, 5) or (m == 6 and d <= 15):
-        return meeting_date.year, LP.LP4
-    return meeting_date.year, LP.SUMMER
-
-
-class DocumentType(StrEnum):
-    MEETING = "meeting"
-    DIVISION = "division"
-    LIBERATION = "liberation"
-
-
-class MeetingDocumentTypes(StrEnum):
-    MOTION = "motion"
-    PROPOSITION = "proposition"
-    DAGORDNING = "dagordning"
-    INTERPELLATION = "interpellation"
-    NOMINERINGAR = "nomineringar"
-    OTHER = "other"
-
-
-class DivisionDocumentTypes(StrEnum):
-    KVARTAL_VERKSAMHETSRAPPORT = "kvartal verksamhetsrapport"
-    KVARTAL_EKONOMISKRAPPORT = "kvartal ekonomiskrapport"
-    BUDGET = "budget"
-    VERKSAMHETSPLAN = "verksamhetsplan"
-
-
-YEAR_SCOPED_DIVISION_TYPES = frozenset(
-    {
-        DivisionDocumentTypes.BUDGET.value,
-        DivisionDocumentTypes.VERKSAMHETSPLAN.value,
-    }
-)
-
-
-class LiberationDocumentTypes(StrEnum):
-    VERKSAMETSBERATTELSE = "verksamhetsberattelse"
-    EKONOMISKBERATTELSE = "ekonomiskberattelse"
-
-
-@dataclass(frozen=True, slots=True)
-class StudyPeriod:
-    id: int
-    year: int
-    lp: LP
-
-
-@dataclass(frozen=True, slots=True)
-class Meeting:
-    id: int
-    date: datetime.date
-    study_period: StudyPeriod
-    deadline: datetime.datetime | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class DocumentOwner:
-    _id: str
-
-
-@dataclass(frozen=True, slots=True)
-class Document:
-    _id: int
-    name: str
-    owner: DocumentOwner
-    file_path: Path
-    uploaded: datetime.datetime
 
 
 def create_meeting(

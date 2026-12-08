@@ -22,22 +22,15 @@ from werkzeug.utils import secure_filename
 from .auth import devmode_active, login_required, login_as_admin_required, is_admin
 from .mail_example import example_simple_mail
 from .data_handler import (
-    LP,
     DuplicateDocumentError,
     UploadLimitError,
-    infer_study_period_from_date,
     create_meeting,
     fetch_meetings,
     lookup_study_period,
     create_study_period,
     upload_document,
-    DocumentOwner,
-    DocumentType,
     fetch_documents_for_meeting,
     fetch_downloadable_documents_for_meeting,
-    DivisionDocumentTypes,
-    MeetingDocumentTypes,
-    LiberationDocumentTypes,
     get_document_requires,
     set_document_require,
     fetch_document_by_id,
@@ -52,6 +45,14 @@ from .data_handler import (
     get_missing_liberation_documents,
     find_existing_document,
 )
+from .domain.documents import (
+    DocumentOwner,
+    DocumentType,
+    DivisionDocumentTypes,
+    LiberationDocumentTypes,
+    MeetingDocumentTypes,
+)
+from .domain.meetings import LP, infer_study_period_from_date
 from .gamma import GammaService as gs
 from .i18n import LANGUAGES, t
 
