@@ -3,6 +3,9 @@ from dotenv import load_dotenv
 from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 from authlib.integrations.flask_client import OAuth
 from .auth import auth as auth_blueprint, set_user_in_g
+from .documents import documents as documents_blueprint
+from .liberation_admin import bp as liberation_admin_blueprint
+from .meeting_admin import meeting_admin as meeting_admin_blueprint
 from .main import main as main_blueprint
 from .mail import mail as mail_blueprint
 from .database import db
@@ -65,6 +68,9 @@ def create_app():
     app.register_blueprint(auth_blueprint)
 
     app.register_blueprint(main_blueprint)
+    app.register_blueprint(documents_blueprint)
+    app.register_blueprint(meeting_admin_blueprint)
+    app.register_blueprint(liberation_admin_blueprint)
 
     app.register_blueprint(mail_blueprint)
 

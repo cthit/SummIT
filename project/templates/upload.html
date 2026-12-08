@@ -262,7 +262,7 @@ window.addEventListener('DOMContentLoaded', function() {
       event.preventDefault();
       const fields = new FormData(form);
       fields.delete('file');
-      fetch('{{ url_for("main.upload_conflict_check") }}', {
+      fetch('{{ url_for("documents.upload_conflict_check") }}', {
         method: 'POST',
         body: new URLSearchParams(fields)
       })

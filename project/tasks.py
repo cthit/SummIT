@@ -14,12 +14,9 @@ from datetime import datetime, timedelta
 
 from flask import Flask
 
-from .data_handler import (
-    fetch_upcoming_meetings_with_deadline,
-    get_missing_document_requires,
-    has_sent_mail,
-    record_sent_mail,
-)
+from .repositories.meetings import fetch_upcoming_meetings_with_deadline
+from .repositories.mail import has_sent_mail, record_sent_mail
+from .repositories.requirements import get_missing_document_requires
 from .mail_handler import send_mail_config
 from .mail_config.variables import get_static_values
 from .gamma import GammaService as gs

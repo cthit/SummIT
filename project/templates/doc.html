@@ -42,10 +42,10 @@
       <ul>
         {% for doc in docs %}
         <li>
-          <a href="{{ url_for('main.download_document', document_id=doc.id) }}">
+          <a href="{{ url_for('documents.download_document', document_id=doc.id) }}">
             {{ doc.name }}
           </a> ({{ doc.type }})
-          <a href="{{ url_for('main.delete_document_view', document_id=doc.id) }}"
+          <a href="{{ url_for('documents.delete_document_view', document_id=doc.id) }}"
              onclick="return confirm('{{ t('doc.confirm_delete') }}');">{{ t('doc.delete') }}</a>
         </li>
         {% endfor %}

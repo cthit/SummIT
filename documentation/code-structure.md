@@ -1,8 +1,7 @@
 # SummIT code structure
 
-This page describes the application structure on the `dev` branch. It is
-intended to be a maintenance and review guide, not an exhaustive API
-reference.
+This page describes the current application structure. It is intended to be a
+maintenance and review guide, not an exhaustive API reference.
 
 ## Repository layout
 
@@ -11,14 +10,19 @@ reference.
 ├── project/
 │   ├── __init__.py              Flask application factory and configuration
 │   ├── auth.py                  OAuth login, session setup, and access guards
-│   ├── main.py                  Main pages, document routes, and admin routes
+│   ├── main.py                  Home, language, and profile routes
+│   ├── documents.py             Signed-in document listing and upload routes
+│   ├── meeting_admin.py         Meeting administration routes
+│   ├── liberation_admin.py      Liberation administration routes
 │   ├── mail.py                  Admin-triggered mail routes
 │   ├── mail_handler.py          Gotify client and mail-template rendering
 │   ├── tasks.py                 Scheduled deadline and reminder mail command
-│   ├── data_handler.py          Database models, queries, and document storage
 │   ├── database.py              PostgreSQL connection-pool integration
 │   ├── error.py                 HTTP, upload-size, and unexpected-error handlers
 │   ├── i18n.py                  English/Swedish translations
+│   ├── domain/                  Meeting and document types and value objects
+│   ├── repositories/            Meeting, document, mail, and requirement SQL
+│   ├── services/                Shared group lookup and Gamma fallback
 │   ├── gamma/                   Gamma API client and response types
 │   ├── mail_config/             Jinja mail templates and static mail variables
 │   ├── templates/               Flask/Jinja HTML templates
@@ -28,7 +32,7 @@ reference.
 │   └── Dockerfile               Database image definition
 ├── documentation/
 │   ├── code-structure.md        This document
-│   ├── issue-status.md          Issue verification on the dev branch
+│   ├── issue-status.md          Issue verification
 │   └── er.puml                  PlantUML database relationship diagram
 ├── tests/                       Automated tests
 ├── wsgi.py                      WSGI entry point
@@ -45,12 +49,15 @@ upload-size limit, initializes the database and OAuth client, registers the
 blueprints, installs error handlers, and registers the `send-due-mails` CLI
 command.
 
-The application has three blueprints:
+The application has six blueprints:
 
 | Blueprint | Responsibility | Main surfaces |
 | --- | --- | --- |
 | `auth` | Login, logout, and user/session setup | OAuth callbacks and access decorators |
-| `main` | User documents, uploads, meetings, and meeting administration | `/documents`, `/admin`, `/admin/liberation` |
+| `main` | Home, language, and profile pages | `/`, `/lang/...`, `/profile` |
+| `documents` | Signed-in document listing, upload, download, and deletion | `/documents/...` |
+| `meeting_admin` | Meeting administration and exports | `/admin`, `/admin/...` |
+| `liberation_admin` | Liberation requirements administration | `/admin/liberation/...` |
 | `mail` | Admin-triggered announcements and liberation mail | `/admin/mail/...` |
 
 ## Request and data flow
@@ -58,16 +65,16 @@ The application has three blueprints:
 1. A request enters through the WSGI application and the registered
    `before_request` hook restores the authenticated user from the session.
 2. Authentication decorators in `auth.py` protect user and admin routes.
-3. Route handlers in `main.py` or `mail.py` validate request input and
-   permissions, then call functions in `data_handler.py`.
-4. `data_handler.py` performs PostgreSQL queries through `database.py` and
-   stores uploaded files under `/data/uploads`.
+3. Route handlers in their concern-specific modules validate request input and
+   permissions, then call repository functions.
+4. Repositories perform PostgreSQL queries through `database.py`; document
+   persistence also stores uploaded files under `/data/uploads`.
 5. Routes render a template, redirect with a translated flash message, or
    return a file/JSON response.
 6. Unexpected HTTP and application errors are rendered by `error.py`.
 
-The upload path applies both browser-side controls in `templates/upload.html`
-and server-side checks in `main.py`. Server-side checks include owner
+The upload path applies browser-side controls in `templates/upload.html` and
+server-side checks in `documents.py`. Server-side checks include owner
 membership, document type/subtype, PDF signature, duplicate content, meeting
 existence, and deadline rules.
 

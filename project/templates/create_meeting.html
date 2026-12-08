@@ -54,7 +54,7 @@
 
   <div class="center-content">
     <button type="submit">{% if meeting %}{{ t('admin.update_meeting') }}{% else %}{{ t('admin.create_meeting') }}{% endif %}</button>
-    <a href="{{ url_for('main.admin') }}">{{ t('admin.cancel') }}</a>
+    <a href="{{ url_for('meeting_admin.admin') }}">{{ t('admin.cancel') }}</a>
   </div>
 </form>
 

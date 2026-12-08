@@ -9,16 +9,15 @@ from flask import (
 )
 
 from .auth import login_as_admin_required
-from .data_handler import (
-    fetch_meeting,
-    get_document_requires,
-    get_missing_liberation_documents,
-    has_sent_mail,
-    record_sent_mail,
-)
 from .mail_handler import send_mail_config
 from .gamma import GammaService as gs
 from .i18n import t
+from .repositories.meetings import fetch_meeting
+from .repositories.mail import has_sent_mail, record_sent_mail
+from .repositories.requirements import (
+    get_document_requires,
+    get_missing_liberation_documents,
+)
 
 
 mail = Blueprint("mail", __name__)
@@ -45,19 +44,19 @@ def send_mail_route(meeting_id):
     meeting_obj = fetch_meeting(meeting_id)
     if meeting_obj is None:
         flash(t("flash.meeting_not_found"), "error")
-        return redirect(url_for("main.admin"))
+        return redirect(url_for("meeting_admin.admin"))
 
     doc_req = get_document_requires(meeting_id)
     if not doc_req:
         flash(t("flash.mail_no_requirements"), "error")
-        return redirect(url_for("main.admin"))
+        return redirect(url_for("meeting_admin.admin"))
 
     try:
         groups = _super_group_map()
     except Exception:
         current_app.logger.exception("Could not fetch groups from Gamma")
         flash(t("flash.mail_gamma_failed"), "error")
-        return redirect(url_for("main.admin"))
+        return redirect(url_for("meeting_admin.admin"))
 
     lp = meeting_obj.study_period.lp
     year = meeting_obj.study_period.year
@@ -92,13 +91,13 @@ def send_mail_route(meeting_id):
         except Exception:
             current_app.logger.exception("Announcement mail to %s failed", name)
             flash(t("flash.mail_announce_failed", group=pretty_name), "error")
-            return redirect(url_for("main.admin"))
+            return redirect(url_for("meeting_admin.admin"))
         sent += 1
 
     if skipped:
         flash(t("flash.mail_groups_skipped", count=skipped), "error")
     flash(t("flash.mail_announce_sent", count=sent), "success")
-    return redirect(url_for("main.admin"))
+    return redirect(url_for("meeting_admin.admin"))
 
 
 @mail.route("/admin/mail/liberation", methods=["POST"])
@@ -134,7 +133,7 @@ def send_liberation_mail_route():
                 t("flash.mail_liberation_failed", group=entry["group_pretty_name"]),
                 "error",
             )
-            return redirect(url_for("main.liberation_admin"))
+            return redirect(url_for("liberation_admin.liberation_admin"))
         record_sent_mail(mail_type, None, entry["group_name"])
         sent += 1
 
@@ -142,4 +141,4 @@ def send_liberation_mail_route():
         flash(t("flash.mail_liberation_sent", count=sent), "success")
     else:
         flash(t("flash.mail_liberation_none"), "success")
-    return redirect(url_for("main.liberation_admin"))
+    return redirect(url_for("liberation_admin.liberation_admin"))

@@ -8,9 +8,13 @@ from flask import Flask
 
 from project.auth import auth as auth_blueprint
 from project import main as main_module
-from project.data_handler import DuplicateDocumentError
+import project.documents as documents_module
+from project.documents import documents as documents_blueprint
+from project.domain.documents import DuplicateDocumentError
 from project.domain.meetings import LP, Meeting, StudyPeriod
 from project.i18n import t
+from project.liberation_admin import bp as liberation_admin_blueprint
+from project.meeting_admin import meeting_admin as meeting_admin_blueprint
 
 
 @pytest.fixture
@@ -26,6 +30,9 @@ def client():
     )
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(main_module.main)
+    app.register_blueprint(documents_blueprint)
+    app.register_blueprint(meeting_admin_blueprint)
+    app.register_blueprint(liberation_admin_blueprint)
     app.jinja_env.globals["t"] = t
 
     client = app.test_client()
@@ -51,8 +58,8 @@ def meeting():
 
 
 def _mock_upload_form_dependencies(monkeypatch):
-    monkeypatch.setattr(main_module, "get_document_requires", lambda meeting_id: {})
-    monkeypatch.setattr(main_module, "get_liberation_requires", lambda: [])
+    monkeypatch.setattr(documents_module, "get_document_requires", lambda meeting_id: {})
+    monkeypatch.setattr(documents_module, "get_liberation_requires", lambda: [])
 
 
 def _valid_upload_data(**fields):
@@ -69,14 +76,16 @@ def _valid_upload_data(**fields):
 def test_document_page_fetches_only_the_selected_meeting_documents(
     client, meeting, monkeypatch
 ):
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
     fetched = []
 
     def fetch_documents(meeting_id, user_id, group_ids):
         fetched.append((meeting_id, user_id, group_ids))
         return {}
 
-    monkeypatch.setattr(main_module, "fetch_documents_for_meeting", fetch_documents)
+    monkeypatch.setattr(
+        documents_module, "fetch_documents_for_meeting", fetch_documents
+    )
 
     response = client.get("/documents?meeting_id=7")
 
@@ -85,13 +94,13 @@ def test_document_page_fetches_only_the_selected_meeting_documents(
 
 
 def test_document_page_ignores_a_stale_meeting_id(client, meeting, monkeypatch):
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
 
     def unexpected_document_fetch(*args):
         pytest.fail("Documents must not be fetched for an unknown meeting")
 
     monkeypatch.setattr(
-        main_module, "fetch_documents_for_meeting", unexpected_document_fetch
+        documents_module, "fetch_documents_for_meeting", unexpected_document_fetch
     )
 
     response = client.get("/documents?meeting_id=999")
@@ -103,12 +112,12 @@ def test_upload_rejects_an_owner_outside_the_users_groups(
     client, meeting, monkeypatch
 ):
     _mock_upload_form_dependencies(monkeypatch)
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
 
     def unexpected_upload(*args, **kwargs):
         pytest.fail("An unauthorized owner must not be able to upload")
 
-    monkeypatch.setattr(main_module, "upload_document", unexpected_upload)
+    monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
         "/documents/upload",
@@ -121,12 +130,12 @@ def test_upload_rejects_an_owner_outside_the_users_groups(
 
 def test_upload_rejects_a_forged_meeting_id(client, meeting, monkeypatch):
     _mock_upload_form_dependencies(monkeypatch)
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
 
     def unexpected_upload(*args, **kwargs):
         pytest.fail("An unknown meeting must not be used for an upload")
 
-    monkeypatch.setattr(main_module, "upload_document", unexpected_upload)
+    monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
         "/documents/upload",
@@ -142,12 +151,14 @@ def test_upload_enforces_deadline_on_the_server_for_non_admins(
 ):
     _mock_upload_form_dependencies(monkeypatch)
     expired_meeting = replace(meeting, deadline=datetime.now() - timedelta(days=1))
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [expired_meeting])
+    monkeypatch.setattr(
+        documents_module, "fetch_meetings", lambda: [expired_meeting]
+    )
 
     def unexpected_upload(*args, **kwargs):
         pytest.fail("A non-admin upload after the deadline must be rejected")
 
-    monkeypatch.setattr(main_module, "upload_document", unexpected_upload)
+    monkeypatch.setattr(documents_module, "upload_document", unexpected_upload)
 
     response = client.post(
         "/documents/upload",
@@ -162,14 +173,14 @@ def test_duplicate_upload_is_reported_without_succeeding(
     client, meeting, monkeypatch
 ):
     _mock_upload_form_dependencies(monkeypatch)
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
     uploads = []
 
     def duplicate_upload(*args, **kwargs):
         uploads.append((args, kwargs))
         raise DuplicateDocumentError()
 
-    monkeypatch.setattr(main_module, "upload_document", duplicate_upload)
+    monkeypatch.setattr(documents_module, "upload_document", duplicate_upload)
 
     response = client.post(
         "/documents/upload",
@@ -186,13 +197,15 @@ def test_upload_cannot_replace_a_different_existing_document(
     client, meeting, monkeypatch
 ):
     _mock_upload_form_dependencies(monkeypatch)
-    monkeypatch.setattr(main_module, "fetch_meetings", lambda: [meeting])
-    monkeypatch.setattr(main_module, "find_existing_document", lambda *args: 42)
+    monkeypatch.setattr(documents_module, "fetch_meetings", lambda: [meeting])
+    monkeypatch.setattr(
+        documents_module, "find_existing_document", lambda *args: 42
+    )
 
     def unexpected_replace(*args, **kwargs):
         pytest.fail("A replacement ID must match the document in that category")
 
-    monkeypatch.setattr(main_module, "replace_document", unexpected_replace)
+    monkeypatch.setattr(documents_module, "replace_document", unexpected_replace)
 
     response = client.post(
         "/documents/upload",
@@ -213,7 +226,7 @@ def test_download_scopes_lookup_to_the_signed_in_users_owners(
         lookups.append((document_id, allowed_owner_ids))
         return None
 
-    monkeypatch.setattr(main_module, "fetch_document_by_id", fetch_document)
+    monkeypatch.setattr(documents_module, "fetch_document_by_id", fetch_document)
 
     response = client.get("/documents/download/42")
 
@@ -230,3 +243,11 @@ def test_document_routes_require_login(client):
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/login")
+
+
+def test_routes_are_registered_under_their_concern_blueprints(client):
+    endpoints = client.application.view_functions
+
+    assert "documents.doc" in endpoints
+    assert "meeting_admin.admin" in endpoints
+    assert "liberation_admin.liberation_admin" in endpoints

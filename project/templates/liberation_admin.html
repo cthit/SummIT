@@ -30,7 +30,7 @@
       </td>
       <td>
         <form method="post" class="inline-display"
-              action="{{ url_for('main.liberation_remove') }}">
+              action="{{ url_for('liberation_admin.liberation_remove') }}">
           <input type="hidden" name="group_name" value="{{ req.group_name }}">
           <button type="submit">{{ t('liberation.remove') }}</button>
         </form>
@@ -44,7 +44,7 @@
 {% endif %}
 
 <h2>{{ t('liberation.add_requirement') }}</h2>
-<form method="post" action="{{ url_for('main.liberation_add') }}">
+<form method="post" action="{{ url_for('liberation_admin.liberation_add') }}">
   <div>
     <label for="superGroupSelect">{{ t('liberation.committee') }}:</label><br>
     <select id="superGroupSelect" name="super_group_id" required>

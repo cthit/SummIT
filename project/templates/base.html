@@ -14,14 +14,14 @@
         {{ t('nav.home') }}
       </a>
       {% if g.user %}
-        <a href="{{ url_for('main.doc') }}">
+        <a href="{{ url_for('documents.doc') }}">
           {{ t('nav.documents') }}
         </a>
         {% if session.get('admin') %}
-        <a href="{{ url_for('main.admin') }}">
+        <a href="{{ url_for('meeting_admin.admin') }}">
           {{ t('nav.meeting_admin') }}
         </a>
-        <a href="{{ url_for('main.liberation_admin') }}">
+        <a href="{{ url_for('liberation_admin.liberation_admin') }}">
           {{ t('nav.liberation_admin') }}
         </a>
         {% endif %}
