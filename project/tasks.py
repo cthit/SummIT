@@ -19,25 +19,15 @@ from .repositories.mail import has_sent_mail, record_sent_mail
 from .repositories.requirements import get_missing_document_requires
 from .mail_handler import send_mail_config
 from .mail_config.variables import get_static_values
-from .gamma import GammaService as gs
+from .services.groups import get_super_group_map
 
 logger = logging.getLogger(__name__)
 
 
 def _super_group_map() -> dict[str, tuple[str, str]]:
-    """id -> (name, pretty_name) for all super-groups, fetched once per run.
-
-    Returns {} when Gamma is unavailable: callers skip those groups without
-    recording anything, so the next tick simply retries.
-    """
+    """Return no groups on Gamma failure so the next tick can retry."""
     try:
-        return {
-            entry.super_group.id: (
-                entry.super_group.name,
-                entry.super_group.pretty_name,
-            )
-            for entry in gs.get_all_super_groups()
-        }
+        return get_super_group_map()
     except Exception:
         logger.exception("Could not fetch super groups from Gamma")
         return {}

@@ -13,6 +13,16 @@ FALLBACK_GROUPS = [
 ]
 
 
+def get_super_group_map() -> dict[str, tuple[str, str]]:
+    return {
+        entry.super_group.id: (
+            entry.super_group.name,
+            entry.super_group.pretty_name,
+        )
+        for entry in gs.get_all_super_groups()
+    }
+
+
 def get_groups():
     whitelist_str = os.getenv("ACTIVE_GROUPS_WHITELIST", "").strip()
     whitelist = (

@@ -11,7 +11,6 @@ from flask import (
 )
 
 from .auth import (
-    can_access_admin_pages,
     devmode_active,
     login_as_admin_required,
     login_required,
@@ -27,7 +26,6 @@ def index():
     return render_template(
         "index.html",
         user=session.get("user") if session.get("authenticated") else None,
-        can_access_admin_pages=can_access_admin_pages(),
     )
 
 

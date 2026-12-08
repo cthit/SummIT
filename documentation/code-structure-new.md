@@ -124,14 +124,14 @@ operation and update callers when moving it.
   separates meeting, section, and liberation uploads into focused workflows.
   Section uploads show required and completed documents for the selected
   group and meeting; successful uploads return to that progress view.
-- Phase 8 completed a maintainability review of routes, services, repositories,
-  capability policy, and tests. No code changes were warranted: SQL remains in
-  repositories, shared meeting selection and capabilities have single owners,
-  and public document listing and download use the same release-policy query.
+- Phase 8 reviewed shared rules, unused helpers, route/repository boundaries,
+  and module sizes. It centralized Gamma super-group mapping, removed an
+  uncalled liberation-document query, made the mail-template import explicit,
+  and removed duplicate home-template context already supplied by auth.
+  Admin mail and scheduled mail retain their distinct Gamma-failure behavior.
   The document route and repository remain cohesive around document workflows;
-  splitting them by line count alone would add indirection without clarifying
-  responsibilities. Authorization policy refinement remains a separate,
-  in-progress follow-up.
+  splitting them by line count alone would add indirection. Authorization
+  policy refinement is complete.
 
 ## Request and data flow
 

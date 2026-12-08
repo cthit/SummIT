@@ -10,7 +10,6 @@ from flask import (
 
 from .auth import login_as_admin_required
 from .mail_handler import send_mail_config
-from .gamma import GammaService as gs
 from .i18n import t
 from .repositories.meetings import fetch_meeting
 from .repositories.mail import has_sent_mail, record_sent_mail
@@ -18,24 +17,10 @@ from .repositories.requirements import (
     get_document_requires,
     get_missing_liberation_documents,
 )
+from .services.groups import get_super_group_map
 
 
 mail = Blueprint("mail", __name__)
-
-
-def _super_group_map() -> dict[str, tuple[str, str]]:
-    """id -> (name, pretty_name) for all super-groups.
-
-    One blob fetch per request - get_super_group() re-downloads the whole
-    blob per call.
-    """
-    return {
-        entry.super_group.id: (
-            entry.super_group.name,
-            entry.super_group.pretty_name,
-        )
-        for entry in gs.get_all_super_groups()
-    }
 
 
 @mail.route("/admin/mail/send/<int:meeting_id>", methods=["POST"])
@@ -52,7 +37,7 @@ def send_mail_route(meeting_id):
         return redirect(url_for("meeting_admin.admin"))
 
     try:
-        groups = _super_group_map()
+        groups = get_super_group_map()
     except Exception:
         current_app.logger.exception("Could not fetch groups from Gamma")
         flash(t("flash.mail_gamma_failed"), "error")

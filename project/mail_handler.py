@@ -5,7 +5,7 @@ import requests
 import jinja2
 from pathlib import Path
 
-from .mail_config.variables import *
+from .mail_config.variables import get_static_values
 
 
 GOTIFY_URL = os.getenv("GOTIFY_URL", "http://localhost:8080")
