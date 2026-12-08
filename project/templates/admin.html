@@ -1,4 +1,6 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %}
+{% from "components/meeting_selector.html" import meeting_selector with context %}
+{% block content %}
 <div id="meetingAdmin"
      data-requirements-url="{{ url_for('meeting_admin.get_meeting_requirements_json', meeting_id=0) }}"
      data-download-url="{{ url_for('meeting_admin.download_meeting_documents', meeting_id=0) }}"
@@ -10,16 +12,7 @@
 <h1>{{ t('admin.title') }}</h1>
 
 <div class="center-content">
-  <h2 class="inline-display">{{ t('meeting.select') }}</h2>
-  <select id="meetingSelect">
-    <option value="">{{ t('meeting.select_placeholder') }}</option>
-    {% for meeting in meetings %}
-    <option value="{{ meeting.id }}">
-      {{ meeting.date }}
-      {% if meeting.study_period.lp != 5 %}{{ t('meeting.study_period', lp=meeting.study_period.lp|int) }}{% else %}{{ t('meeting.summer') }}{% endif %}
-    </option>
-    {% endfor %}
-  </select>
+  {{ meeting_selector(meetings, selected_meeting, auto_submit=false) }}
   <a href="{{ url_for('meeting_admin.create_meeting_page') }}">{{ t('admin.create_meeting') }}</a>
 </div>
 

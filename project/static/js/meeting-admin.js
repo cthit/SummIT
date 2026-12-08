@@ -67,6 +67,10 @@ if (admin) {
       .catch(showError);
   });
 
+  if (meetingSelect.value) {
+    meetingSelect.dispatchEvent(new Event("change"));
+  }
+
   admin.addEventListener("click", (event) => {
     if (event.defaultPrevented || !(event.target instanceof Element)) return;
     const button = event.target.closest("[data-action]");

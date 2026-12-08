@@ -1,0 +1,20 @@
+{% if documents_by_owner %}
+  {% for owner_id, docs in documents_by_owner.items() %}
+  <div>
+    <h3><strong>{{ owner_names.get(owner_id, owner_id) }}</strong></h3>
+    <ul>
+      {% for doc in docs %}
+      <li>
+        <a href="{{ url_for('documents.download_document', document_id=doc.id) }}">
+          {{ doc.name }}
+        </a> ({{ doc.type }})
+        <a href="{{ url_for('documents.delete_document_view', document_id=doc.id) }}"
+           data-confirm="{{ t('doc.confirm_delete') }}">{{ t('doc.delete') }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+{% else %}
+<div>{{ t('doc.none_found') }}</div>
+{% endif %}

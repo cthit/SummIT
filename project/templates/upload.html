@@ -1,41 +1,14 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %}
+{% from "components/meeting_selector.html" import meeting_selector with context %}
+{% block content %}
 
 <h1>{{ t('upload.title') }}</h1>
 
 <div id="meetingSection">
-  <h2 class="inline-display">{{ t('meeting.select') }}</h2>
-  <form method="get" class="inline-display">
-    <select
-      id="meetingSelect"
-      name="meeting_id"
-      data-auto-submit
-    >
-      <option value="">{{ t('meeting.select_placeholder') }}</option>
-      {% for meeting in meetings %}
-      <option
-        value="{{ meeting.id }}"
-        {% if selected_meeting and selected_meeting.id == meeting.id %}selected{% endif %}
-      >
-        {{ meeting.date }}
-        {% if meeting.study_period.lp|int != 5 %}
-          {{ t('meeting.study_period', lp=meeting.study_period.lp|int) }}
-        {% else %}
-          {{ t('meeting.summer') }}
-        {% endif %}
-      </option>
-      {% endfor %}
-    </select>
-  </form>
+  {{ meeting_selector(meetings, selected_meeting) }}
 </div>
 
-{% if selected_meeting and selected_meeting.deadline %}
-<p><strong>{{ t('doc.deadline') }}</strong> {{ selected_meeting.deadline.strftime('%Y-%m-%d %H:%M') }}</p>
-{% if deadline_passed %}
-<div class="flash flash-warning">
-  {{ t('upload.deadline_banner') }}
-</div>
-{% endif %}
-{% endif %}
+{% include "components/meeting_deadline.html" %}
 
 <form id="uploadForm" action="/documents/upload" method="post" enctype="multipart/form-data"
   data-requires="{{ requires|tojson|forceescape }}"

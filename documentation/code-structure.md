@@ -22,7 +22,7 @@ maintenance and review guide, not an exhaustive API reference.
 │   ├── i18n.py                  English/Swedish translations
 │   ├── domain/                  Meeting and document types and value objects
 │   ├── repositories/            Meeting, document, mail, and requirement SQL
-│   ├── services/                Shared group lookup and Gamma fallback
+│   ├── services/                Shared group lookup and meeting selection
 │   ├── gamma/                   Gamma API client and response types
 │   ├── mail_config/             Jinja mail templates and static mail variables
 │   ├── templates/               Flask/Jinja HTML templates

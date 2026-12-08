@@ -52,6 +52,10 @@ TRANSLATIONS = {
         "en": "Select a meeting...",
         "sv": "Välj ett möte...",
     },
+    "meeting.none_available": {
+        "en": "No meetings are available.",
+        "sv": "Inga möten är tillgängliga.",
+    },
     # Meeting admin
     "admin.title": {"en": "Meeting Admin", "sv": "Mötesadmin"},
     "admin.create_meeting": {"en": "Create Meeting", "sv": "Skapa möte"},

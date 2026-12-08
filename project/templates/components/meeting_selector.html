@@ -1,0 +1,23 @@
+{% macro meeting_selector(meetings, selected_meeting=None, auto_submit=true) %}
+<h2 class="inline-display" id="meeting-select-label">{{ t('meeting.select') }}</h2>
+{% if auto_submit %}<form method="get" class="inline-display">{% endif %}
+<select id="meetingSelect" name="meeting_id"
+        aria-labelledby="meeting-select-label"
+        {% if auto_submit %}data-auto-submit{% endif %}
+        {% if not meetings %}disabled{% endif %}>
+  <option value="">{{ t('meeting.select_placeholder') }}</option>
+  {% for meeting in meetings %}
+  <option value="{{ meeting.id }}"
+          {% if selected_meeting and selected_meeting.id == meeting.id %}selected{% endif %}>
+    {{ meeting.date }}
+    {% if meeting.study_period.lp|int != 5 %}
+      {{ t('meeting.study_period', lp=meeting.study_period.lp|int) }}
+    {% else %}
+      {{ t('meeting.summer') }}
+    {% endif %}
+  </option>
+  {% endfor %}
+</select>
+{% if auto_submit %}</form>{% endif %}
+{% if not meetings %}<p>{{ t('meeting.none_available') }}</p>{% endif %}
+{% endmacro %}

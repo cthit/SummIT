@@ -1,60 +1,17 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %}
+{% from "components/meeting_selector.html" import meeting_selector with context %}
+{% block content %}
 <h1>{{ t('doc.title') }}</h1>
 <h2>{{ t('doc.upload_prompt') }} <a href="/documents/upload">{{ t('doc.click_here') }}</a></h2>
-<h2 class="inline-display">{{ t('meeting.select') }}</h2>
-<form method="get" class="inline-display">
-  <select
-    id="meetingSelect"
-    name="meeting_id"
-    data-auto-submit
-  >
-    <option value="">{{ t('meeting.select_placeholder') }}</option>
-    {% for meeting in meetings %}
-    <option
-      value="{{ meeting.id }}"
-      {% if selected_meeting and selected_meeting.id == meeting.id %}selected{% endif %}
-    >
-      {{ meeting.date }}
-      {% if meeting.study_period.lp|int != 5 %}
-        {{ t('meeting.study_period', lp=meeting.study_period.lp|int) }}
-      {% else %}
-        {{ t('meeting.summer') }}
-      {% endif %}
-    </option>
-    {% endfor %}
-  </select>
-</form>
+{{ meeting_selector(meetings, selected_meeting) }}
 {% if selected_meeting %}
 <div>
   <div>
     <strong>{{ t('doc.selected_meeting') }} </strong>{{ label }}
   </div>
-  {% if selected_meeting.deadline %}
-  <div>
-    <strong>{{ t('doc.deadline') }} </strong>{{ selected_meeting.deadline.strftime('%Y-%m-%d %H:%M') }}
-  </div>
-  {% endif %}
+  {% include "components/meeting_deadline.html" %}
   
-  {% if documents_by_owner %}
-    {% for owner_id, docs in documents_by_owner.items() %}
-    <div>
-      <h3><strong>{{ owner_names.get(owner_id, owner_id) }}</strong></h3>
-      <ul>
-        {% for doc in docs %}
-        <li>
-          <a href="{{ url_for('documents.download_document', document_id=doc.id) }}">
-            {{ doc.name }}
-          </a> ({{ doc.type }})
-          <a href="{{ url_for('documents.delete_document_view', document_id=doc.id) }}"
-             data-confirm="{{ t('doc.confirm_delete') }}">{{ t('doc.delete') }}</a>
-        </li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endfor %}
-  {% else %}
-    <div>{{ t('doc.none_found') }}</div>
-  {% endif %}
+  {% include "components/document_list.html" %}
 </div>
 {% endif %}
 {% endblock %}

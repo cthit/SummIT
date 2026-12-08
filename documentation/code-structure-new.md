@@ -112,6 +112,9 @@ operation and update callers when moving it.
   `services/groups.py`.
 - Phase 4 browser behavior is in `static/js/`; templates only reference
   external scripts, and a test rejects inline scripts and event handlers.
+- Phase 5 reuses the navigation already shared by `base.html`, adds shared
+  meeting, deadline, and document-list components, and defaults selectors to
+  the latest meeting without treating an invalid explicit ID as a default.
 - Remaining phases are still planned and should be implemented as separate,
   reviewable commits.
 

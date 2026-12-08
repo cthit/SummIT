@@ -1,0 +1,11 @@
+{% if selected_meeting and selected_meeting.deadline %}
+<p>
+  <strong>{{ t('doc.deadline') }}</strong>
+  {{ selected_meeting.deadline.strftime('%Y-%m-%d %H:%M') }}
+</p>
+{% if deadline_passed|default(false) %}
+<div class="flash flash-warning">
+  {{ t('upload.deadline_banner') }}
+</div>
+{% endif %}
+{% endif %}

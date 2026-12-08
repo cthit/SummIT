@@ -42,6 +42,7 @@ from .services.groups import (
     get_group_id_to_name_map,
     get_meeting_form_data,
 )
+from .services.meetings import select_meeting
 
 logger = logging.getLogger(__name__)
 meeting_admin = Blueprint("meeting_admin", __name__)
@@ -62,7 +63,15 @@ def _abbreviate_doc_type(doc_type: str) -> str:
 @meeting_admin.route("/admin")
 @login_as_admin_required
 def admin():
-    return render_template("admin.html", meetings=fetch_meetings())
+    meetings = fetch_meetings()
+    selected_meeting = select_meeting(
+        meetings,
+        request.args.get("meeting_id", type=int),
+        default_latest="meeting_id" not in request.args,
+    )
+    return render_template(
+        "admin.html", meetings=meetings, selected_meeting=selected_meeting
+    )
 
 
 @meeting_admin.route("/admin/download-meeting/<int:meeting_id>")

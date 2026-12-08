@@ -40,6 +40,7 @@ from .repositories.requirements import (
     get_document_requires,
     get_liberation_requires,
 )
+from .services.meetings import select_meeting
 
 logger = logging.getLogger(__name__)
 documents = Blueprint("documents", __name__)
@@ -101,7 +102,11 @@ def doc():
 
     meetings = fetch_meetings()
     selected_id = request.args.get("meeting_id", type=int)
-    selected_meeting = next((m for m in meetings if m.id == selected_id), None)
+    selected_meeting = select_meeting(
+        meetings,
+        selected_id,
+        default_latest="meeting_id" not in request.args,
+    )
     label = _meeting_label(selected_meeting) if selected_meeting else ""
 
     # Fetch documents if a meeting is selected
@@ -171,7 +176,11 @@ def document_upload():
     if request.method == "GET":
         meetings = fetch_meetings()
         selected_id = request.args.get("meeting_id", type=int)
-        selected_meeting = next((m for m in meetings if m.id == selected_id), None)
+        selected_meeting = select_meeting(
+            meetings,
+            selected_id,
+            default_latest="meeting_id" not in request.args,
+        )
         return _render_upload_form(meetings, selected_meeting)
 
     uploaded_file = request.files.get("file")
